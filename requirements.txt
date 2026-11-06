@@ -1,0 +1,8 @@
+# Server dependencies only. This is what Vercel / Render install.
+# Keep this list tiny: no torch, no local models, no PDF parsing here.
+fastapi
+uvicorn
+qdrant-client
+google-genai
+pydantic
+# The Postgres driver gets added in Phase 7 (SQLite needs nothing extra).

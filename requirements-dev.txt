@@ -1,0 +1,6 @@
+# Everything I need on my laptop: the server deps plus ingest, eval and tests.
+-r requirements.txt
+python-dotenv   # loads .env locally; the hosts inject env vars themselves
+pyyaml          # reads ingest/sources.yaml
+pypdf           # PDF -> text, local ingest only
+pytest

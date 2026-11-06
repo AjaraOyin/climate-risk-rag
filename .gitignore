@@ -1,0 +1,29 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Downloaded PDFs, parsed text, chunks: rebuilt from ingest/sources.yaml
+data/
+
+# On-disk Gemini cache (embeddings, generations)
+cache/
+
+# Local SQLite logs
+*.db
+*.sqlite3
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Deploy tooling
+.vercel/
