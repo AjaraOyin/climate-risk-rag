@@ -1,0 +1,184 @@
+# The documents this assistant knows about.
+#
+# I commit this list, not the PDFs: anyone can rebuild data/ with
+#   python -m ingest.download
+# Every url below was checked to return a real PDF (it starts with "%PDF").
+#
+# Fields:
+#   id         short stable name, used for file names and citations
+#   title      human-readable title shown in citations
+#   publisher  organisation that wrote it
+#   year       publication year
+#   hazard     flood | drought | both
+#   region     global, or the area the report is about
+#   url        direct PDF link (some are official mirrors when the
+#              publisher's own site blocks scripts, see "note")
+#   pages      optional, e.g. "13-36,121-302": only index these PDF pages
+
+sources:
+  # --- Global assessments -------------------------------------------------
+  - id: ipcc-ar6-wg2-spm
+    title: "Climate Change 2022: Impacts, Adaptation and Vulnerability. Summary for Policymakers"
+    publisher: IPCC
+    year: 2022
+    hazard: both
+    region: global
+    url: https://www.ipcc.ch/report/ar6/wg2/downloads/report/IPCC_AR6_WGII_SummaryForPolicymakers.pdf
+
+  - id: ipcc-ar6-wg2-ch4-water
+    title: "Climate Change 2022, Working Group II, Chapter 4: Water"
+    publisher: IPCC
+    year: 2022
+    hazard: both
+    region: global
+    url: https://www.ipcc.ch/report/ar6/wg2/downloads/report/IPCC_AR6_WGII_Chapter04.pdf
+
+  - id: ipcc-ar6-wg1-ch11-extremes
+    title: "Climate Change 2021, Working Group I, Chapter 11: Weather and Climate Extreme Events in a Changing Climate"
+    publisher: IPCC
+    year: 2021
+    hazard: both
+    region: global
+    url: https://www.ipcc.ch/report/ar6/wg1/downloads/report/IPCC_AR6_WGI_Chapter11.pdf
+
+  - id: ipcc-ar6-syr-spm
+    title: "AR6 Synthesis Report: Climate Change 2023. Summary for Policymakers"
+    publisher: IPCC
+    year: 2023
+    hazard: both
+    region: global
+    url: https://www.ipcc.ch/report/ar6/syr/downloads/report/IPCC_AR6_SYR_SPM.pdf
+
+  - id: ipcc-srex
+    title: "Managing the Risks of Extreme Events and Disasters to Advance Climate Change Adaptation (SREX)"
+    publisher: IPCC
+    year: 2012
+    hazard: both
+    region: global
+    url: https://www.ipcc.ch/site/assets/uploads/2018/03/SREX_Full_Report-1.pdf
+    # 594 pages would swamp the newer AR6 reports, so I keep the Summary for
+    # Policymakers (13-36), Ch. 3 "Changes in climate extremes" and
+    # Ch. 4 "Changes in impacts of climate extremes" (121-302).
+    pages: "13-36,121-302"
+
+  - id: undrr-gar-drought-2021
+    title: "GAR Special Report on Drought 2021"
+    publisher: UNDRR
+    year: 2021
+    hazard: drought
+    region: global
+    url: https://pure.iiasa.ac.at/id/eprint/17283/1/GAR%20Special%20Report%20on%20Drought%202021.pdf
+    note: undrr.org blocks scripted downloads; this is the official PDF in the IIASA repository (IIASA co-authored it)
+
+  - id: unccd-drought-in-numbers-2022
+    title: "Drought in Numbers 2022"
+    publisher: UNCCD
+    year: 2022
+    hazard: drought
+    region: global
+    url: https://www.unccd.int/sites/default/files/2022-06/Drought%20in%20Numbers%20%28English%29.pdf
+
+  - id: wmo-gwp-drought-indicators-2016
+    title: "Handbook of Drought Indicators and Indices"
+    publisher: WMO and GWP
+    year: 2016
+    hazard: drought
+    region: global
+    url: https://www.droughtmanagement.info/literature/GWP_Handbook_of_Drought_Indicators_and_Indices_2016.pdf
+
+  - id: wmo-atlas-mortality-2021
+    title: "WMO Atlas of Mortality and Economic Losses from Weather, Climate and Water Extremes (1970-2019)"
+    publisher: WMO
+    year: 2021
+    hazard: both
+    region: global
+    url: https://www.uncclearn.org/wp-content/uploads/library/1267_Atlas_of_Mortality_en.pdf
+    note: UN Digital Library blocks scripted downloads; UN CC:Learn hosts the same WMO-No. 1267 PDF
+
+  - id: wmo-state-global-climate-2024
+    title: "State of the Global Climate 2024"
+    publisher: WMO
+    year: 2025
+    hazard: both
+    region: global
+    url: https://wmo.int/sites/default/files/2025-03/WMO-1368-2024_en.pdf
+
+  # --- Regional reports ---------------------------------------------------
+  - id: wmo-state-climate-asia-2023
+    title: "State of the Climate in Asia 2023"
+    publisher: WMO
+    year: 2024
+    hazard: both
+    region: asia
+    url: https://philippines.un.org/sites/default/files/2024-04/State-of-the-Climate-in-Asia-2023.pdf
+    note: hosted by the UN country team in the Philippines; library.wmo.int needs JavaScript
+
+  - id: c3s-wmo-esotc-2024
+    title: "European State of the Climate 2024"
+    publisher: Copernicus Climate Change Service and WMO
+    year: 2025
+    hazard: both
+    region: europe
+    url: https://www-cdn.eumetsat.int/files/2025-04/ESOTC-2024-report.pdf
+
+  # Note: the World Bank Climate Risk Country Profiles were my first choice for
+  # country-level coverage, but climateknowledgeportal.worldbank.org refuses
+  # scripted downloads (HTTP 403), so I left them out rather than work around it.
+
+  # Two one-page FEWS NET fact sheets on the climate drivers behind East
+  # African droughts and floods (they cover other regions too, so "global").
+  - id: fewsnet-la-nina-2020
+    title: "La Nina and Precipitation (Agroclimatology Fact Sheet Series, Vol. 2)"
+    publisher: FEWS NET
+    year: 2020
+    hazard: both
+    region: global
+    url: https://fews.net/sites/default/files/2025-08/White%20Paper%20-%20La%20Nina.pdf
+
+  - id: fewsnet-iod-2021
+    title: "Indian Ocean Dipole and Precipitation (Agroclimatology Fact Sheet Series, Vol. 3)"
+    publisher: FEWS NET
+    year: 2021
+    hazard: both
+    region: global
+    url: https://fews.net/sites/default/files/2025-08/White%20Paper%20-%20IOD.pdf
+
+  - id: ocha-horn-africa-drought-2023
+    title: "Horn of Africa Drought: Regional Humanitarian Overview and Call to Action (revised 26 May 2023)"
+    publisher: UN OCHA (via ReliefWeb)
+    year: 2023
+    hazard: drought
+    region: east-africa
+    url: https://reliefweb.int/attachments/a678f1d3-edc0-4b7a-bc56-651d02a8d68f/OCHA_ROSEA_HornOfAfrica-Drought-Overview_20230526.pdf
+
+  - id: pakistan-floods-2022-pdna
+    title: "Pakistan Floods 2022: Post-Disaster Needs Assessment (Main Report)"
+    publisher: Government of Pakistan, World Bank, ADB, EU, UNDP
+    year: 2022
+    hazard: flood
+    region: south-asia
+    url: https://thedocs.worldbank.org/en/doc/4a0114eb7d1cecbbbf2f65c5ce0789db-0310012022/original/Pakistan-Floods-2022-PDNA-Main-Report.pdf
+
+  - id: pakistan-floods-2022-response-plan
+    title: "Pakistan 2022 Floods Response Plan (revised 4 October 2022)"
+    publisher: UN OCHA (via ReliefWeb)
+    year: 2022
+    hazard: flood
+    region: south-asia
+    url: https://reliefweb.int/attachments/81b91755-8fdc-4406-8c05-75af7e7a6f73/Pakistan%20Floods%202022%20-%20Floods%20Response%20Plan%20-%20Revision%20-%2004%20Oct%202022.pdf
+
+  - id: pakistan-floods-2022-sitrep-11
+    title: "Pakistan 2022 Monsoon Floods: Situation Report No. 11 (11 November 2022)"
+    publisher: UN OCHA (via ReliefWeb)
+    year: 2022
+    hazard: flood
+    region: south-asia
+    url: https://reliefweb.int/attachments/a91f02a5-cd15-457b-a752-23b1aebc6894/Pakistan%20Floods%20Response%20SitRep%2011%20-%2011%20November%202022.pdf
+
+  - id: libya-floods-2023-flash-appeal
+    title: "Libya Flood Response Flash Appeal (September - December 2023)"
+    publisher: UN OCHA (via ReliefWeb)
+    year: 2023
+    hazard: flood
+    region: north-africa
+    url: https://reliefweb.int/attachments/ecbf0f0f-9fc2-4cce-ae3e-8efc64b1314b/FA-Libya-Clean-3pm.pdf

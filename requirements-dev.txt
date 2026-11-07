@@ -3,4 +3,5 @@
 python-dotenv   # loads .env locally; the hosts inject env vars themselves
 pyyaml          # reads ingest/sources.yaml
 pypdf           # PDF -> text, local ingest only
+requests        # downloads the PDFs
 pytest
