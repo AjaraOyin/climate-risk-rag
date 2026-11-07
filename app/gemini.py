@@ -220,6 +220,16 @@ def _require(value: str, name: str) -> str:
     return value
 
 
+def _embed_key(text: str, task_type: str | None, model: str) -> str:
+    return cache_key("embed", model=model, task=task_type, dim=get_settings().embed_dim or None, text=text)
+
+
+def is_cached(text: str, task_type: str | None = None) -> bool:
+    """Has this exact text already been embedded? (Lets index.py estimate the work left.)"""
+    model = _require(get_settings().embed_model, "EMBED_MODEL")
+    return cache_get(_embed_key(text, task_type, model)) is not None
+
+
 def embed(
     texts: list[str],
     task_type: str | None = None,
@@ -236,7 +246,7 @@ def embed(
     dim = s.embed_dim or None
 
     vectors: list[list[float] | None] = [None] * len(texts)
-    keys = [cache_key("embed", model=model, task=task_type, dim=dim, text=t) for t in texts]
+    keys = [_embed_key(t, task_type, model) for t in texts]
 
     # First pass: fill in whatever the cache already has.
     missing = []
