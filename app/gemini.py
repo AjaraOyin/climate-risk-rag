@@ -54,42 +54,47 @@ class GeminiQuotaError(Exception):
 class Throttle:
     """Sliding one-minute window: at most `rpm` requests and `tpm` tokens.
 
-    Before each request I call wait(). It sleeps just long enough that the
-    request fits inside the limits, then records it.
+    Before each API call I call wait(). It sleeps just long enough that the
+    call fits inside the limits, then records it.
+
+    One API call can count as several requests: Gemini counts every text in
+    an embedding batch as its own request (I measured this: 50 texts = 50
+    requests). My first version counted a batch as 1 and got 429 errors.
     """
 
     def __init__(self, rpm: int, tpm: int = 0):
         self.rpm = rpm
         self.tpm = tpm  # 0 means "don't track tokens"
-        self.sent: deque[tuple[float, int]] = deque()  # (time, tokens)
+        self.sent: deque[tuple[float, int, int]] = deque()  # (time, requests, tokens)
         # The web server may handle requests on several threads at once.
         self.lock = threading.Lock()
 
-    def wait(self, tokens: int = 0) -> None:
+    def wait(self, tokens: int = 0, requests: int = 1) -> None:
         while True:
             with self.lock:
                 now = time.monotonic()
-                # Forget requests that are more than a minute old.
+                # Forget calls that are more than a minute old.
                 while self.sent and now - self.sent[0][0] >= 60:
                     self.sent.popleft()
 
-                if self._fits(tokens):
-                    self.sent.append((now, tokens))
+                if self._fits(tokens, requests):
+                    self.sent.append((now, requests, tokens))
                     return
 
-                # Sleep until the oldest request leaves the window.
+                # Sleep until the oldest call leaves the window.
                 pause = 60 - (now - self.sent[0][0]) + 0.1
             log.info("Throttling for %.1fs to stay under my rate limit", pause)
             time.sleep(pause)
 
-    def _fits(self, tokens: int) -> bool:
+    def _fits(self, tokens: int, requests: int) -> bool:
         if not self.sent:
-            # Always let one request through, even a huge one, or we'd wait forever.
+            # Always let one call through, even a huge one, or we'd wait forever.
             return True
-        if len(self.sent) >= self.rpm:
+        used_requests = sum(r for _, r, _ in self.sent)
+        if used_requests + requests > self.rpm:
             return False
-        used = sum(t for _, t in self.sent)
-        return self.tpm == 0 or used + tokens <= self.tpm
+        used_tokens = sum(t for _, _, t in self.sent)
+        return self.tpm == 0 or used_tokens + tokens <= self.tpm
 
 
 @lru_cache
@@ -131,6 +136,7 @@ def call_with_retry(
     call: Callable[[], Any],
     throttle: Throttle,
     tokens: int = 0,
+    requests: int = 1,
     max_tries: int = 6,
 ) -> Any:
     """Run `call()` politely: throttle first, then retry on rate limits.
@@ -139,7 +145,7 @@ def call_with_retry(
     minute, and higher in the offline ingest/eval scripts, where waiting is fine.
     """
     for attempt in range(1, max_tries + 1):
-        throttle.wait(tokens)
+        throttle.wait(tokens, requests)
         try:
             return call()
         except errors.APIError as err:
@@ -266,6 +272,7 @@ def embed(
             lambda: get_client().models.embed_content(model=model, contents=batch_texts, config=config),
             throttle=_embed_throttle(),
             tokens=tokens,
+            requests=len(batch_texts),  # Gemini counts each text as one request
             max_tries=max_tries,
         )
         for i, emb in zip(batch, response.embeddings):

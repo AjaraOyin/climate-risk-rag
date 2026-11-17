@@ -13,11 +13,16 @@ import sys
 import time
 
 from app import gemini
-from app.config import get_settings
+from app.config import get_settings, utf8_console
 
 
 def list_models() -> None:
-    """Print every model my key can see, split by what it can do."""
+    """Print every model my key can see, split by what it can do.
+
+    Careful: "listed" does not mean "usable". gemini-2.5-flash-lite shows up
+    here but returns 404 "no longer available to new users" when called. So
+    before putting a model in .env, run the test calls below with it.
+    """
     client = gemini.get_client()
     gen, emb = [], []
     for m in client.models.list():
@@ -34,6 +39,7 @@ def list_models() -> None:
     print(f"\nGeneration models ({len(gen)}):")
     for name, limit in sorted(gen):
         print(f"  {name:45s} input limit {limit}")
+    print("\nNote: some listed models are retired for new projects and return 404; test before using.")
 
 
 def timed(label: str, fn):
@@ -61,6 +67,7 @@ def test_calls() -> None:
 
 
 if __name__ == "__main__":
+    utf8_console()
     list_models()
     if "--list" not in sys.argv:
         test_calls()

@@ -17,7 +17,7 @@ import time
 from dataclasses import asdict, dataclass
 
 from app import gemini
-from app.config import get_settings
+from app.config import get_settings, utf8_console
 from app.search import Hit, search
 
 NO_ANSWER = "I don't have enough information in these reports to answer that."
@@ -96,7 +96,7 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
 
 # Matches [1], [1, 3], [1-3], [2][4] (as two matches) and "[Source 2]" style
 # variants that models sometimes produce despite the instructions.
-CITATION = re.compile(r"\[(?:sources?\s*|excerpts?\s*)?(\d+(?:\s*(?:,|-|–|and)\s*\d+)*)\]", re.IGNORECASE)
+CITATION = re.compile(r"\[(?:sources?\s*|excerpts?\s*)?(\d+(?:\s*(?:,|-|\u2013|and)\s*\d+)*)\]", re.IGNORECASE)
 
 
 def _numbers_in(group: str) -> list[int]:
@@ -106,7 +106,7 @@ def _numbers_in(group: str) -> list[int]:
         part = part.strip()
         if not part:
             continue
-        bounds = re.split(r"\s*[-–]\s*", part)
+        bounds = re.split(r"\s*[-\u2013]\s*", part)
         if len(bounds) == 2:
             # A range like "3-5".
             low, high = int(bounds[0]), int(bounds[1])
@@ -224,6 +224,7 @@ def _result(text, citations, hits, start, model, grounded, dropped) -> dict:
 
 
 def main() -> None:
+    utf8_console()
     parser = argparse.ArgumentParser(description="Ask a question from the terminal.")
     parser.add_argument("question", nargs="+")
     parser.add_argument("-k", type=int, default=5)

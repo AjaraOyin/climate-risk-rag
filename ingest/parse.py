@@ -12,12 +12,23 @@ import logging
 import re
 import time
 
+import pypdf
 from pypdf import PdfReader
 
 from ingest.common import PAGES_DIR, PDF_DIR, load_sources, write_jsonl
 
 # pypdf warns about every odd font it meets; the text still comes out fine.
 logging.getLogger("pypdf").setLevel(logging.ERROR)
+
+# pypdf stops parsing a page after 2 million content-stream tokens, to protect
+# against malicious PDFs. Some pages here (big tables in IPCC SREX ch. 3, maps
+# in the ESOTC) are legitimately larger, and my first run silently lost 14 of
+# them. These PDFs come from trusted publishers, so I raise the limit 10x.
+pypdf.overwrite_configuration(stream_parsing_work_maximum_count=20_000_000)
+
+# A word split across lines with a spaced hyphen: "associ -\nated". The UNDRR
+# drought report does this ~1,000 times; it breaks keyword search on that report.
+SPLIT_WORD = re.compile(r"\b([A-Za-z]+) - ?\n([a-z]+)\b")
 
 MIN_WORDS = 40  # pages shorter than this are covers, blank pages or full-page images
 
@@ -29,12 +40,12 @@ DOI = re.compile(r"doi[:.]|doi\.org", re.IGNORECASE)
 
 def clean(text: str) -> str:
     """Tidy up typical PDF-extraction mess without changing the meaning."""
-    text = text.replace("­", "")  # invisible soft hyphens
-    text = text.replace("ﬁ", "fi").replace("ﬂ", "fl")  # ligatures
+    text = text.replace("\u00ad", "")  # invisible soft hyphens
+    text = text.replace("\ufb01", "fi").replace("\ufb02", "fl")  # ligatures
     # Table-of-contents dot leaders ("Introduction ......... 5") come out as
-    # runs of dots or of the "unknown character" symbol. Drop them.
-    text = re.sub(r"(?:[�.][ ]?){4,}", " ", text)
-    text = text.replace("�", "")
+    # runs of dots or of the "unknown character" symbol (\ufffd). Drop them.
+    text = re.sub(r"(?:[\ufffd.][ ]?){4,}", " ", text)
+    text = text.replace("\ufffd", "")
     # Re-join words broken across lines: "precipi-\ntation" -> "precipitation".
     # Only when a lowercase letter follows, so "flood-\nRelated" stays as is.
     text = re.sub(r"(\w)-\n(?=[a-z])", r"\1", text)
@@ -88,6 +99,30 @@ def strip_running_headers(texts: list[str], edge: int = 3, share: float = 0.3) -
     return cleaned
 
 
+def rejoin_split_words(texts: list[str]) -> list[str]:
+    """Fix "associ -\nated" -> "associated" across one document's pages.
+
+    The catch: a real dash can also sit at the end of a line ("rejuvenate -\n
+    water"). So I build the document's own vocabulary (leaving out the split
+    pieces themselves) and join only when it looks like one word:
+      - the joined word appears elsewhere in the document, or
+      - the first piece is not a word on its own ("inde" + "terminate").
+    """
+    vocab = set()
+    for text in texts:
+        without_splits = SPLIT_WORD.sub(" ", text)
+        vocab.update(w.lower() for w in re.findall(r"[A-Za-z]+", without_splits))
+
+    def fix(match: re.Match) -> str:
+        first, second = match.group(1), match.group(2)
+        joined = first + second
+        if joined.lower() in vocab or first.lower() not in vocab:
+            return joined
+        return match.group(0)  # a real dash at the end of a line: leave it
+
+    return [SPLIT_WORD.sub(fix, text) for text in texts]
+
+
 def parse_page_ranges(spec: str | None) -> set[int] | None:
     """Turn "13-36,121-302" into a set of page numbers. None means all pages."""
     if not spec:
@@ -99,23 +134,26 @@ def parse_page_ranges(spec: str | None) -> set[int] | None:
     return pages
 
 
-def parse_pdf(doc_id: str, only_pages: set[int] | None = None) -> tuple[list[dict], int, int]:
-    """Return (kept pages, number of pages in the PDF, number skipped as references)."""
+def parse_pdf(doc_id: str, only_pages: set[int] | None = None) -> tuple[list[dict], int, int, list[int]]:
+    """Return (kept pages, pages in the PDF, pages skipped as references, pages that failed)."""
     reader = PdfReader(PDF_DIR / f"{doc_id}.pdf")
 
     # First pass: extract raw text for every page I want.
-    numbers, texts = [], []
+    numbers, texts, failed = [], [], []
     for number, page in enumerate(reader.pages, start=1):
         if only_pages is not None and number not in only_pages:
             continue
         try:
             texts.append(clean(page.extract_text() or ""))
             numbers.append(number)
-        except Exception:  # a single broken page shouldn't kill the whole document
-            continue
+        except Exception:
+            # One broken page shouldn't kill the whole document, but it must
+            # not vanish silently either (that's how I lost 14 pages once).
+            failed.append(number)
 
-    # Second pass: needs all pages at once to spot repeated headers.
+    # Second pass: these need all pages of the document at once.
     texts = strip_running_headers(texts)
+    texts = rejoin_split_words(texts)
 
     pages, refs = [], 0
     for number, text in zip(numbers, texts):
@@ -125,24 +163,28 @@ def parse_pdf(doc_id: str, only_pages: set[int] | None = None) -> tuple[list[dic
             refs += 1
             continue
         pages.append({"doc_id": doc_id, "page": number, "text": text})
-    return pages, len(reader.pages), refs
+    return pages, len(reader.pages), refs, failed
 
 
 def main() -> None:
-    print(f"{'doc':40s} {'pdf pages':>9s} {'kept':>5s} {'refs':>5s}  time")
-    totals = [0, 0, 0]
+    print(f"{'doc':40s} {'pdf pages':>9s} {'kept':>5s} {'refs':>5s} {'failed':>6s}  time")
+    totals = [0, 0, 0, 0]
     for s in load_sources():
         if not (PDF_DIR / f"{s['id']}.pdf").exists():
             print(f"{s['id']:40s}  missing PDF, run ingest.download first")
             continue
         start = time.perf_counter()
-        pages, total, refs = parse_pdf(s["id"], parse_page_ranges(s.get("pages")))
+        pages, total, refs, failed = parse_pdf(s["id"], parse_page_ranges(s.get("pages")))
         write_jsonl(PAGES_DIR / f"{s['id']}.jsonl", pages)
-        print(f"{s['id']:40s} {total:9d} {len(pages):5d} {refs:5d}  {time.perf_counter() - start:.0f}s")
+        line = f"{s['id']:40s} {total:9d} {len(pages):5d} {refs:5d} {len(failed):6d}  {time.perf_counter() - start:.0f}s"
+        if failed:
+            line += f"  failed pages: {failed}"
+        print(line)
         totals[0] += total
         totals[1] += len(pages)
         totals[2] += refs
-    print(f"{'TOTAL':40s} {totals[0]:9d} {totals[1]:5d} {totals[2]:5d}")
+        totals[3] += len(failed)
+    print(f"{'TOTAL':40s} {totals[0]:9d} {totals[1]:5d} {totals[2]:5d} {totals[3]:6d}")
 
 
 if __name__ == "__main__":

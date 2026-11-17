@@ -63,6 +63,15 @@ def test_throttle_respects_token_budget(clock):
     assert sum(clock.slept) > 59
 
 
+def test_throttle_counts_each_text_in_a_batch(clock):
+    # Gemini counts a batch of 50 texts as 50 requests.
+    t = gemini.Throttle(rpm=90)
+    t.wait(requests=50)
+    assert clock.slept == []
+    t.wait(requests=50)  # 100 > 90, so this batch has to wait for the window
+    assert sum(clock.slept) > 59
+
+
 def test_throttle_never_blocks_a_single_oversized_request(clock):
     t = gemini.Throttle(rpm=10, tpm=100)
     t.wait(tokens=5000)  # bigger than the whole budget, but the window is empty

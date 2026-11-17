@@ -5,6 +5,7 @@ dashboard, so python-dotenv is only installed on my laptop (requirements-dev).
 """
 
 import os
+import sys
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -15,6 +16,19 @@ try:
     load_dotenv()
 except ImportError:
     pass
+
+
+def utf8_console() -> None:
+    """Make print() safe for "°C", "CO₂", "≥" on Windows.
+
+    When output is piped (Git Bash, VS Code tasks), Windows Python falls back
+    to the old cp1252 code page: "°" turns into a "?" box and characters like "₂"
+    crash the script with UnicodeEncodeError. The command-line tools call this
+    first. (The web server never prints answers, so it doesn't need it.)
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
 
 def _int(name: str, default: int) -> int:

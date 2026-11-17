@@ -2,16 +2,22 @@
 
 from app.gemini import estimate_tokens
 from ingest import chunk
-from ingest.parse import clean, looks_like_references, parse_page_ranges, strip_running_headers
+from ingest.parse import (
+    clean,
+    looks_like_references,
+    parse_page_ranges,
+    rejoin_split_words,
+    strip_running_headers,
+)
 
 # --- parse.py ---------------------------------------------------------------
 
 
 def test_clean_joins_hyphenated_words_and_drops_dot_leaders():
-    raw = "Changes in precipi-\ntation extremes\nA: Introduction ������ 4\nB: Impacts ........ 9"
+    raw = "Changes in precipi-\ntation extremes\nA: Introduction \ufffd\ufffd\ufffd\ufffd\ufffd\ufffd 4\nB: Impacts ........ 9"
     text = clean(raw)
     assert "precipitation" in text
-    assert "�" not in text
+    assert "\ufffd" not in text
     assert "...." not in text
 
 
@@ -36,6 +42,19 @@ def test_citation_heavy_body_text_is_kept():
         for i in range(30)
     )
     assert not looks_like_references(body)
+
+
+def test_split_words_are_rejoined():
+    pages = ["Drought is associ -\nated with heat.", "It is associated with losses.", "An inde -\nterminate risk."]
+    fixed = rejoin_split_words(pages)
+    assert "associated with heat" in fixed[0]  # joined word exists elsewhere
+    assert "indeterminate risk" in fixed[2]  # "inde" is not a word on its own
+
+
+def test_real_dash_at_line_end_is_kept():
+    pages = ["Forests rejuvenate -\nwater flows return.", "Soils rejuvenate slowly."]
+    fixed = rejoin_split_words(pages)
+    assert "rejuvenatewater" not in fixed[0]
 
 
 def test_page_ranges():

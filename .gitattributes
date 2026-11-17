@@ -1,0 +1,8 @@
+# Keep LF line endings in the repo and in my working copy on Windows too.
+# Without this, every commit printed "LF will be replaced by CRLF" warnings.
+* text=auto eol=lf
+
+# Binary files: never touch.
+*.pdf binary
+*.png binary
+*.ico binary

@@ -27,7 +27,7 @@ from functools import lru_cache
 from qdrant_client import QdrantClient, models
 
 from app import gemini, sparse
-from app.config import get_settings
+from app.config import get_settings, utf8_console
 
 DENSE = "dense"  # vector names inside each Qdrant point (shared with ingest/index.py)
 SPARSE = "sparse"
@@ -61,7 +61,8 @@ def get_qdrant() -> QdrantClient:
     s = get_settings()
     if not s.qdrant_url:
         raise RuntimeError("QDRANT_URL is not set.")
-    return QdrantClient(url=s.qdrant_url, api_key=s.qdrant_api_key, timeout=30)
+    # 60s: generous enough for index.py's 50-point uploads on a slow connection.
+    return QdrantClient(url=s.qdrant_url, api_key=s.qdrant_api_key, timeout=60)
 
 
 @lru_cache(maxsize=256)
@@ -194,6 +195,7 @@ def show(query: str, k: int, mode: str, explain: bool, filters: dict) -> None:
 
 
 def main() -> None:
+    utf8_console()
     parser = argparse.ArgumentParser(description="Try hybrid search from the terminal.")
     parser.add_argument("query", nargs="*", help="the question (leave empty for interactive mode)")
     parser.add_argument("-k", type=int, default=5, help="number of results")

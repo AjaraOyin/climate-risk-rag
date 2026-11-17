@@ -31,7 +31,7 @@ from app import gemini, sparse
 from app.config import get_settings
 from app.search import DENSE, SPARSE  # vector names, shared with the search code
 from app.search import get_qdrant as _shared_qdrant
-from ingest.common import CHUNKS_FILE, read_jsonl
+from ingest.common import CHUNKS_FILE, keep_awake, read_jsonl
 
 BATCH = gemini.EMBED_BATCH_SIZE  # chunks per embedding request
 TASK = "RETRIEVAL_DOCUMENT"  # tells Gemini these are passages to be searched, not questions
@@ -126,7 +126,30 @@ def estimate(chunks: list[dict]) -> None:
           f"({math.ceil(len(todo) / 900)} with --budget 900 to keep headroom for testing)")
 
 
-def run(chunks: list[dict], avg_len: float, recreate: bool, budget: int | None) -> None:
+def prune(client: QdrantClient, collection: str, chunks: list[dict]) -> int:
+    """Delete points whose chunk no longer exists in chunks.jsonl.
+
+    Upserting only adds or overwrites. If re-chunking a page produces fewer
+    chunks than before (say c0-c2 instead of c0-c3), the old c3 would stay in
+    Qdrant forever and keep showing up in search. Returns how many I removed.
+    """
+    wanted = {point_id(c["id"]) for c in chunks}
+    stale = []
+    offset = None
+    while True:
+        # scroll pages through every point id, 1000 at a time
+        points, offset = client.scroll(collection, limit=1000, offset=offset, with_payload=False, with_vectors=False)
+        stale.extend(p.id for p in points if str(p.id) not in wanted)
+        if offset is None:
+            break
+    if stale:
+        client.delete(collection, points_selector=models.PointIdsList(points=stale))
+    return len(stale)
+
+
+def run(chunks: list[dict], avg_len: float, recreate: bool, budget: int | None, complete: bool) -> None:
+    """Embed and upload `chunks`. `complete` means this is the whole corpus,
+    so points not in it may be pruned at the end."""
     s = get_settings()
     client = get_qdrant()
     done = 0
@@ -157,6 +180,10 @@ def run(chunks: list[dict], avg_len: float, recreate: bool, budget: int | None) 
         clock = datetime.now().strftime("%H:%M:%S")
         print(f"  {clock}  {done:5d}/{len(chunks)} chunks  ({spent} new, {elapsed / 60:.1f} min)", flush=True)
 
+    if complete:
+        removed = prune(client, s.qdrant_collection, chunks)
+        if removed:
+            print(f"Removed {removed} stale points left over from an older chunking.")
     count = client.count(s.qdrant_collection, exact=True).count
     print(f"\nDone. Collection '{s.qdrant_collection}' now holds {count} points.")
 
@@ -184,7 +211,8 @@ def main() -> None:
         estimate(chunks)
     else:
         print(f"Average chunk length: {avg_len:.0f} terms (used for BM25 length correction)")
-        run(chunks, avg_len, recreate=args.recreate, budget=args.budget)
+        with keep_awake():
+            run(chunks, avg_len, recreate=args.recreate, budget=args.budget, complete=not args.limit)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ Everything under data/ is rebuilt from sources.yaml and is never committed.
 """
 
 import json
+import sys
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -46,6 +48,30 @@ def write_jsonl(path: Path, rows: Iterable[dict]) -> int:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             count += 1
     return count
+
+
+@contextmanager
+def keep_awake():
+    """Stop Windows from going to sleep while a long job runs.
+
+    My first indexing run lost 2.5 hours because the laptop slept mid-run.
+    SetThreadExecutionState tells Windows "this program is busy, don't idle
+    to sleep" until we reset it. (Closing the lid can still force sleep.)
+    Does nothing on macOS/Linux.
+    """
+    if sys.platform != "win32":
+        yield
+        return
+
+    import ctypes
+
+    es_continuous = 0x80000000
+    es_system_required = 0x00000001
+    ctypes.windll.kernel32.SetThreadExecutionState(es_continuous | es_system_required)
+    try:
+        yield
+    finally:
+        ctypes.windll.kernel32.SetThreadExecutionState(es_continuous)  # back to normal
 
 
 def read_jsonl(path: Path) -> Iterator[dict]:
