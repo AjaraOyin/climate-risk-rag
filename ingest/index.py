@@ -29,10 +29,10 @@ from qdrant_client import QdrantClient, models
 
 from app import gemini, sparse
 from app.config import get_settings
+from app.search import DENSE, SPARSE  # vector names, shared with the search code
+from app.search import get_qdrant as _shared_qdrant
 from ingest.common import CHUNKS_FILE, read_jsonl
 
-DENSE = "dense"  # names of the two vectors stored on each point
-SPARSE = "sparse"
 BATCH = gemini.EMBED_BATCH_SIZE  # chunks per embedding request
 TASK = "RETRIEVAL_DOCUMENT"  # tells Gemini these are passages to be searched, not questions
 EMBED_RPD = 1000  # embedding requests per day, from my AI Studio rate-limit page
@@ -54,10 +54,9 @@ def point_id(chunk_id: str) -> str:
 
 
 def get_qdrant() -> QdrantClient:
-    s = get_settings()
-    if not s.qdrant_url:
+    if not get_settings().qdrant_url:
         sys.exit("QDRANT_URL is not set in .env")
-    return QdrantClient(url=s.qdrant_url, api_key=s.qdrant_api_key, timeout=60)
+    return _shared_qdrant()
 
 
 def ensure_collection(client: QdrantClient, name: str, dim: int, recreate: bool) -> None:
