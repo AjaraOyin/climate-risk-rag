@@ -164,7 +164,7 @@ def run(chunks: list[dict], avg_len: float, recreate: bool, budget: int | None, 
             return
         try:
             vectors = gemini.embed([embed_text(c) for c in batch], task_type=TASK)
-        except gemini.GeminiQuotaError as err:
+        except gemini.GeminiUnavailableError as err:
             print(f"\nStopped: {err}")
             print(f"{done}/{len(chunks)} chunks uploaded. Run the same command again later to continue.")
             sys.exit(2)

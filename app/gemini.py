@@ -39,11 +39,16 @@ RETRY_CODES = {429, 500, 502, 503, 504}
 EMBED_BATCH_SIZE = 50
 
 
-class GeminiQuotaError(Exception):
-    """Raised when the quota is used up and retrying won't help (soon enough).
+class GeminiUnavailableError(Exception):
+    """Gemini can't serve this right now, even after retrying (e.g. overloaded).
 
-    The web app catches this to show a friendly "try again later" message.
+    Long scripts catch this to stop cleanly and resume later. The web app
+    catches it to show a friendly "try again later" message.
     """
+
+
+class GeminiQuotaError(GeminiUnavailableError):
+    """The more specific case: my rate limit or daily quota is used up."""
 
 
 # ---------------------------------------------------------------------------
@@ -98,8 +103,11 @@ class Throttle:
 
 
 @lru_cache
-def _gen_throttle() -> Throttle:
-    return Throttle(rpm=get_settings().rpm_limit)
+def _gen_throttle(model: str) -> Throttle:
+    """One throttle per model, because each model has its own rate limit."""
+    s = get_settings()
+    is_judge = model == s.judge_model and model != s.gen_model
+    return Throttle(rpm=s.judge_rpm_limit if is_judge else s.rpm_limit)
 
 
 @lru_cache
@@ -156,7 +164,7 @@ def call_with_retry(
             if attempt == max_tries:
                 if err.code == 429:
                     raise GeminiQuotaError("Gemini rate limit hit. Try again in a minute.") from err
-                raise
+                raise GeminiUnavailableError(f"Gemini is unavailable right now (HTTP {err.code}).") from err
 
             # Exponential backoff: 2s, 4s, 8s... capped at 60s, plus a little
             # random jitter so parallel callers don't retry in lockstep.
@@ -310,7 +318,7 @@ def generate(
     )
     response = call_with_retry(
         lambda: get_client().models.generate_content(model=model, contents=prompt, config=config),
-        throttle=_gen_throttle(),
+        throttle=_gen_throttle(model),
         tokens=estimate_tokens(prompt),
         max_tries=max_tries,
     )

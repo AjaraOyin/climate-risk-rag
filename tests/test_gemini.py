@@ -125,6 +125,14 @@ def test_gives_up_after_max_tries(clock):
         gemini.call_with_retry(always_limited, gemini.Throttle(rpm=100), max_tries=2)
 
 
+def test_overloaded_server_becomes_a_clean_error(clock):
+    def overloaded():
+        raise errors.ServerError(503, {"error": {"code": 503, "status": "UNAVAILABLE", "message": "high demand"}})
+
+    with pytest.raises(gemini.GeminiUnavailableError):
+        gemini.call_with_retry(overloaded, gemini.Throttle(rpm=100), max_tries=2)
+
+
 def test_bad_request_is_not_retried(clock):
     calls = []
 

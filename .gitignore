@@ -27,3 +27,6 @@ Thumbs.db
 
 # Deploy tooling
 .vercel/
+
+# Trial eval runs on unreviewed questions: never reported
+eval/results/trial_*

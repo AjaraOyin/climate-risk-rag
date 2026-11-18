@@ -43,8 +43,10 @@ class Settings:
     gen_model: str
     embed_model: str
     embed_dim: int  # 0 means "use the model's default size"
+    judge_model: str  # model that grades answers in the eval (defaults to gen_model)
 
     rpm_limit: int  # generation requests per minute
+    judge_rpm_limit: int  # requests per minute for the judge model
     embed_rpm_limit: int  # embedding requests per minute
     embed_tpm_limit: int  # embedding tokens per minute (0 = no token limit)
     cache_dir: str  # empty string turns the on-disk cache off
@@ -64,8 +66,10 @@ def get_settings() -> Settings:
         gen_model=os.getenv("GEN_MODEL", ""),
         embed_model=os.getenv("EMBED_MODEL", ""),
         embed_dim=_int("EMBED_DIM", 0),
+        judge_model=os.getenv("JUDGE_MODEL", "").strip() or os.getenv("GEN_MODEL", ""),
         # Conservative defaults so a missing value can't blow through my quota.
         rpm_limit=_int("RPM_LIMIT", 5),
+        judge_rpm_limit=_int("JUDGE_RPM_LIMIT", 4),
         embed_rpm_limit=_int("EMBED_RPM_LIMIT", 60),
         embed_tpm_limit=_int("EMBED_TPM_LIMIT", 25000),
         cache_dir=os.getenv("CACHE_DIR", "").strip(),

@@ -168,11 +168,15 @@ def answer(
     year_from: int | None = None,
     year_to: int | None = None,
     max_tries: int = 6,
+    include_context: bool = False,
 ) -> dict:
     """Answer a question with checked citations. Returns a JSON-ready dict.
 
     max_tries is passed to the Gemini helper: the web app uses a low number
     so a visitor isn't kept waiting through long retries.
+
+    include_context adds the full text of each cited excerpt. The evaluation
+    judge needs it; the web app doesn't, because snippets are enough there.
     """
     start = time.perf_counter()
     model = get_settings().gen_model
@@ -207,7 +211,10 @@ def answer(
     ]
     # `found` (not the merged list) goes into the result, so the eval sees
     # every retrieved chunk id in its original rank order.
-    return _result(text, citations, found, start, model, grounded=True, dropped=dropped)
+    result = _result(text, citations, found, start, model, grounded=True, dropped=dropped)
+    if include_context:
+        result["context"] = [{"number": n, "text": hits[n - 1].text} for n in sorted(used)]
+    return result
 
 
 def _result(text, citations, hits, start, model, grounded, dropped) -> dict:
