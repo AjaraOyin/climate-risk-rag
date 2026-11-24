@@ -169,6 +169,7 @@ def answer(
     year_to: int | None = None,
     max_tries: int = 6,
     include_context: bool = False,
+    model: str | None = None,
 ) -> dict:
     """Answer a question with checked citations. Returns a JSON-ready dict.
 
@@ -177,9 +178,11 @@ def answer(
 
     include_context adds the full text of each cited excerpt. The evaluation
     judge needs it; the web app doesn't, because snippets are enough there.
+
+    model overrides GEN_MODEL, so the eval can compare two models side by side.
     """
     start = time.perf_counter()
-    model = get_settings().gen_model
+    model = model or get_settings().gen_model
     found = search(question, k=k, hazard=hazard, region=region, year_from=year_from, year_to=year_to)
     hits = merge_same_page(found)
 
@@ -187,7 +190,9 @@ def answer(
         # Nothing retrieved (e.g. filters too narrow): don't spend a Gemini call.
         return _result(NO_ANSWER, [], found, start, model, grounded=False, dropped=[])
 
-    raw = gemini.generate(build_prompt(question, hits), system=SYSTEM, temperature=0.1, max_tries=max_tries)
+    raw = gemini.generate(
+        build_prompt(question, hits), system=SYSTEM, temperature=0.1, model=model, max_tries=max_tries
+    )
     text, used, dropped = check_citations(raw, k=len(hits))
 
     if is_refusal(text) and not used:

@@ -157,3 +157,9 @@ def test_summary_percentages_use_judged_answers():
     assert summary["Questions graded"] == "3 of 4"
     assert summary["Relevant (of judged)"] == "1 (50%)"
     assert summary["Refused (not enough information)"] == "1 (33%)"
+
+
+def test_evenly_spaced_sample_spreads_across_the_file():
+    rows = list(range(50))
+    assert eval_answers.evenly_spaced(rows, 10) == [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]
+    assert eval_answers.evenly_spaced(rows[:3], 10) == [0, 1, 2]

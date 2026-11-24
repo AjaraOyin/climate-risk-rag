@@ -1,0 +1,51 @@
+﻿question,expected_doc_id,expected_page,hybrid_page_rank,hybrid_doc_rank,dense_page_rank,dense_doc_rank,sparse_page_rank,sparse_doc_rank
+How could irrigating biomass plantations for bioenergy with carbon capture and storage affect severe water stress if it limits warming to 1.5°C by 2100?,ipcc-ar6-wg2-ch4-water,104,1,1,1,1,1,1
+"At 4°C of global warming, what range of median precipitation changes is projected over land, excluding very dry areas?",ipcc-ar6-wg2-ch4-water,47,1,1,1,1,1,1
+"At 4°C of global warming, which regions do all CMIP6 models project will have soil moisture decreases of up to 40%?",ipcc-ar6-wg2-ch4-water,51,1,1,1,1,1,1
+"Under the RCP6.0 scenario, what percentage of the global land area is projected to experience extreme-to-exceptional terrestrial water storage drought by the late 21st century?",ipcc-ar6-wg2-ch4-water,60,1,1,1,1,1,1
+By what factor did recorded floods increase in the tropics between 1985 and 2015?,ipcc-ar6-wg2-ch4-water,23,1,1,1,1,1,1
+What type of precipitation systems have been linked to many recent severe rainfall events in Japan?,ipcc-ar6-wg1-ch11-extremes,82,1,1,1,1,1,1
+"At 2°C of global warming, how are dry-season agricultural and ecological drought conditions projected to change across much of the land area?",ipcc-ar6-wg1-ch11-extremes,17,,2,,1,1,1
+How confident are projections that an additional 0.5°C of global warming intensifies heavy rainfall associated with tropical cyclones?,ipcc-ar6-wg1-ch11-extremes,5,10,4,,2,5,5
+How confident are scientists that long-term changes in meteorological drought in North America are caused by human influence?,ipcc-ar6-wg1-ch11-extremes,65,1,1,1,1,1,1
+What can happen to trees when drought and extreme heat occur together?,ipcc-ar6-wg1-ch11-extremes,86,2,2,7,2,3,1
+When do the impacts of hazards such as floods or droughts qualify as a disaster?,ipcc-srex,16,,3,,2,,
+What four factors could explain an increase in recorded flood and tropical cyclone disasters?,ipcc-srex,252,1,1,1,1,1,1
+How much confidence is there in the observed slight increase in dry-spell duration in southern Africa?,ipcc-srex,205,1,1,3,3,3,3
+How much was invested in the Australian Murray-Darling Basin Plan as a major drought-planning investment?,undrr-gar-drought-2021,121,1,1,1,1,1,1
+What restriction on rice cultivation was introduced in parts of Uzbekistan during the 2000-2001 drought?,undrr-gar-drought-2021,101,1,1,1,1,1,1
+Why can focusing too heavily on long-term climate projections weaken drought risk reduction?,undrr-gar-drought-2021,131,1,1,1,1,1,1
+Which water-related ecosystems face documented threats during drought?,undrr-gar-drought-2021,109,1,1,4,1,2,2
+Why is preventing drought risk preferable to waiting until a drought crisis occurs?,undrr-gar-drought-2021,174,4,1,,1,1,1
+How do market forces affect Australian landholders during droughts?,undrr-gar-drought-2021,86,1,1,1,1,1,1
+"Do droughts mainly affect health directly or through indirect pathways, and what is one example?",undrr-gar-drought-2021,54,3,1,1,1,7,1
+What social tension can drought-related water restrictions cause?,undrr-gar-drought-2021,47,1,1,8,4,1,1
+What financial measures can help communities build resilience to drought?,undrr-gar-drought-2021,172,,1,10,1,,1
+Approximately how many deaths worldwide were attributed to drought between 1970 and 2019?,unccd-drought-in-numbers-2022,10,3,3,3,3,,
+By what percentage have severe droughts been estimated to reduce India's GDP?,unccd-drought-in-numbers-2022,16,4,4,3,3,10,10
+What precipitation data and timescales does the China Z Index use to monitor drought?,wmo-gwp-drought-indicators-2016,22,1,1,1,1,1,1
+What longer-term drought effects does the Palmer Hydrological Drought Index account for?,wmo-gwp-drought-indicators-2016,33,1,1,1,1,1,1
+"Which lake shared by North Macedonia, Albania and Greece had water levels lowered by irrigation during dry conditions in 2024?",c3s-wmo-esotc-2024,50,1,1,1,1,1,1
+How many people globally are estimated to be exposed to coastal flooding for every centimetre of sea level rise?,c3s-wmo-esotc-2024,90,7,7,,,1,1
+During which rainy seasons is La Niña associated with drier conditions in the Greater Horn of Africa?,fewsnet-la-nina-2020,1,1,1,1,1,1,1
+Which parts of Australia are most sensitive to Indian Ocean Dipole-related wet and dry conditions from July to October?,fewsnet-iod-2021,1,1,1,1,1,1,1
+"By 2023, how many livestock had died during the drought crisis across Ethiopia, Kenya and Somalia?",ocha-horn-africa-drought-2023,12,1,1,2,1,1,1
+"How many households in Garissa, Turkana, Isiolo, Marsabit and Samburu were identified as destitute following livestock losses or unproductive land during the Horn of Africa drought?",ocha-horn-africa-drought-2023,4,1,1,1,1,1,1
+"Apart from women, which vulnerable groups faced discrimination and limited access to relief after Pakistan's 2022 floods?",pakistan-floods-2022-pdna,67,1,1,1,1,1,1
+"What was the estimated cost of restoring and rebuilding water, sanitation and hygiene services after Pakistan's 2022 floods?",pakistan-floods-2022-pdna,59,2,2,2,2,5,1
+"By early October 2022, how many public health facilities had been damaged by the floods in Pakistan?",pakistan-floods-2022-response-plan,7,3,2,8,1,1,1
+"By early October 2022, how many districts in Pakistan were affected by the acute watery diarrhoea outbreak during the flood emergency?",pakistan-floods-2022-response-plan,20,1,1,1,1,1,1
+"By 11 November 2022, how many dengue cases and related deaths had Pakistan reported since the start of the year during its flood emergency?",pakistan-floods-2022-sitrep-11,2,2,1,1,1,3,1
+"As of 8 November 2022, how many trucks had moved flood-relief cargo from the 11 trains received in Pakistan?",pakistan-floods-2022-sitrep-11,7,1,1,1,1,1,1
+Until what date were school classes suspended in Benghazi after the September 2023 floods?,libya-floods-2023-flash-appeal,4,1,1,2,1,1,1
+How many operational partners were planned for the health response to Libya's floods from September to December 2023?,libya-floods-2023-flash-appeal,9,3,1,5,1,4,1
+"Without adaptation, how do projected increases in direct flood damage at 2°C and 3°C of warming compare with those at 1.5°C?",ipcc-ar6-wg2-spm,14,6,6,,2,2,2
+What ecosystem restoration measures have been effective in reducing flood risk?,ipcc-ar6-syr-spm,14,8,8,,,1,1
+"What share of recorded global economic losses from weather, climate and water disasters in 1970-2019 was associated with floods?",wmo-atlas-mortality-2021,17,1,1,3,1,2,1
+Which sectors were significantly affected by drought in north-western and interior Southern Africa after the dry wet season of late 2023 and early 2024?,wmo-state-global-climate-2024,24,1,1,1,1,1,1
+How many people died in the Republic of Korea during heavy summer monsoon rainfall and floods in 2023?,wmo-state-climate-asia-2023,21,1,1,1,1,1,1
+How much did agricultural productivity fall during Australia's Millennium Drought between 2002 and 2010?,unccd-drought-in-numbers-2022,16,1,1,6,6,1,1
+What water stores are included when measuring terrestrial water storage drought?,ipcc-ar6-wg2-ch4-water,60,1,1,1,1,1,1
+What combination of structural and non-structural measures has reduced deaths from inland flooding?,ipcc-ar6-syr-spm,14,6,6,,,2,2
+Which SPI timescales are useful for monitoring agricultural versus hydrological drought impacts?,wmo-gwp-drought-indicators-2016,20,1,1,1,1,1,1
+How is the Standardized Precipitation Index calculated?,wmo-gwp-drought-indicators-2016,19,1,1,1,1,6,1

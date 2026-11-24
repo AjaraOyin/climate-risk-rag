@@ -33,6 +33,7 @@ DENSE = "dense"  # vector names inside each Qdrant point (shared with ingest/ind
 SPARSE = "sparse"
 RRF_K = 60  # the constant from the original RRF paper; bigger = flatter weighting of ranks
 PREFETCH = 20  # candidates each branch hands to the fusion step
+TIE_MARGIN = 5  # extra results fetched so ties at the cut-off are resolved by my rule, not by chance
 MODES = ("hybrid", "dense", "sparse")
 
 
@@ -123,10 +124,10 @@ def search(
 
     if mode == "sparse":
         # Keyword-only search needs no Gemini call at all.
-        result = client.query_points(name, query=_sparse_query(query), using=SPARSE, query_filter=flt, limit=k)
+        result = client.query_points(name, query=_sparse_query(query), using=SPARSE, query_filter=flt, limit=k + TIE_MARGIN)
     elif mode == "dense":
         result = client.query_points(
-            name, query=list(query_embedding(query)), using=DENSE, query_filter=flt, limit=k
+            name, query=list(query_embedding(query)), using=DENSE, query_filter=flt, limit=k + TIE_MARGIN
         )
     else:
         # Filters go inside each branch: filtering only after fusion could
@@ -138,10 +139,24 @@ def search(
                 models.Prefetch(query=_sparse_query(query), using=SPARSE, filter=flt, limit=PREFETCH),
             ],
             query=models.RrfQuery(rrf=models.Rrf(k=RRF_K)),
-            limit=k,
+            limit=k + TIE_MARGIN,
         )
 
-    return [_to_hit(p) for p in result.points]
+    return top_k_stable([_to_hit(p) for p in result.points], k)
+
+
+def top_k_stable(hits: list[Hit], k: int) -> list[Hit]:
+    """Sort by score, break ties by chunk id, keep the top k.
+
+    RRF scores tie all the time: a chunk ranked 1st by dense only and one
+    ranked 1st by sparse only both score exactly 1/60. Qdrant returns tied
+    points in no fixed order, and I measured 6 different orders in 8 runs of
+    the same question. That changed the prompt (so the cache missed and a
+    user could get a different answer) and could even flip eval scores.
+    The chunk id as tie-breaker makes the same question give the same result.
+    """
+    ordered = sorted(hits, key=lambda h: (-round(h.score, 9), h.chunk_id))
+    return ordered[:k]
 
 
 def _to_hit(point) -> Hit:

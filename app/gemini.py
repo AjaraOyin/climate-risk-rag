@@ -134,6 +134,16 @@ def _is_daily_quota(err: errors.APIError) -> bool:
     return err.code == 429 and "PerDay" in json.dumps(err.details, default=str)
 
 
+def _quota_name(err: errors.APIError) -> str:
+    """Which quota ran out, e.g. "GenerateRequestsPerDayPerProjectPerModel-FreeTier
+    (gemini-3.6-flash)". With several models in play, that's the first thing I need."""
+    raw = json.dumps(err.details, default=str)
+    quota = re.search(r'"quotaId":\s*"([^"]+)"', raw)
+    model = re.search(r'"model":\s*"([^"]+)"', raw)
+    name = quota.group(1) if quota else "unknown quota"
+    return f"{name} ({model.group(1)})" if model else name
+
+
 def _server_delay(err: errors.APIError) -> float | None:
     """Gemini often says exactly how long to wait (e.g. "retryDelay": "37s")."""
     found = re.search(r'"retryDelay":\s*"([\d.]+)s"', json.dumps(err.details, default=str))
@@ -160,7 +170,7 @@ def call_with_retry(
             if err.code not in RETRY_CODES:
                 raise  # a real bug (bad request, wrong model name): fail loudly
             if _is_daily_quota(err):
-                raise GeminiQuotaError("Daily Gemini quota used up. Try again tomorrow.") from err
+                raise GeminiQuotaError(f"Daily Gemini quota used up: {_quota_name(err)}. Try again tomorrow.") from err
             if attempt == max_tries:
                 if err.code == 429:
                     raise GeminiQuotaError("Gemini rate limit hit. Try again in a minute.") from err

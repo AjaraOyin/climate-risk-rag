@@ -177,3 +177,16 @@ def test_cache_off_when_dir_empty(monkeypatch):
     gemini.cache_put(key, "y")  # silently does nothing
     assert gemini.cache_get(key) is None
     get_settings.cache_clear()
+
+
+def test_daily_quota_message_names_the_quota_and_model(clock):
+    body = {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota", "details": [{
+        "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        "violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                        "quotaDimensions": {"model": "gemini-3.6-flash"}}]}]}}
+
+    def out():
+        raise errors.ClientError(429, body)
+
+    with pytest.raises(gemini.GeminiQuotaError, match=r"PerDay.*\(gemini-3.6-flash\)"):
+        gemini.call_with_retry(out, gemini.Throttle(rpm=100))

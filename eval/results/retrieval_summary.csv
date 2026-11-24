@@ -1,0 +1,4 @@
+﻿mode,hit_rate_at_5_page,mrr_page,hit_rate_at_5_doc,mrr_doc
+hybrid,0.84,0.741,0.92,0.835
+dense,0.74,0.639,0.92,0.818
+sparse,0.88,0.761,0.94,0.883

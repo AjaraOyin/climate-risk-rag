@@ -75,12 +75,12 @@ def page_was_retrieved(chunk_ids: list[str], doc_id: str, page: int) -> bool:
     return any(chunk_id.startswith(f"{doc_id}:p{page}:") for chunk_id in chunk_ids)
 
 
-def grade(item: dict) -> dict:
+def grade(item: dict, model: str | None = None) -> dict:
     """Run one question through the pipeline and the judge."""
     question = item["question"].strip()
     doc_id = item["expected_doc_id"].strip()
     page = int(item["expected_page"])
-    result = rag.answer(question, include_context=True)
+    result = rag.answer(question, include_context=True, model=model)
 
     row = {
         "question": question,
@@ -140,35 +140,51 @@ def summarize(rows: list[dict], total_questions: int) -> list[list]:
     ]
 
 
+def evenly_spaced(rows: list, n: int) -> list:
+    """Pick n rows spread across the file (gold.csv is grouped by report,
+    so the first n rows would all come from the same few reports)."""
+    if n >= len(rows):
+        return rows
+    step = len(rows) / n
+    return [rows[int(i * step)] for i in range(n)]
+
+
 def main() -> None:
     setup()
     parser = argparse.ArgumentParser(description="Grade answers with an LLM judge.")
     parser.add_argument("--gold", type=Path, default=GOLD_FILE)
     parser.add_argument("--limit", type=int, help="only use the first N questions")
+    parser.add_argument("--sample", type=int, help="pilot run on N evenly spaced questions")
+    parser.add_argument("--answer-model", help="model that writes the answers (default: GEN_MODEL)")
     args = parser.parse_args()
 
     gold = load_gold(args.gold, args.limit)
+    if args.sample:
+        gold = evenly_spaced(gold, args.sample)
     s = get_settings()
+    model = args.answer_model or s.gen_model
     rows, stopped = [], None
     for number, item in enumerate(gold, start=1):
         try:
-            row = grade(item)
+            row = grade(item, model)
         except gemini.GeminiUnavailableError as err:
             stopped = err
             break
         rows.append(row)
         print(f"{number:3d}/{len(gold)}  {row['outcome']:24s} {row['relevance']:16s} {row['faithful']}", flush=True)
 
-    prefix = output_prefix(args.gold)
-    write_csv(RESULTS_DIR / f"{prefix}answers_by_question.csv", rows, COLUMNS)
+    # File names carry the model, so results from two models never overwrite
+    # each other, e.g. results/pilot_answers_gemini-3.1-flash-lite.md
+    name = f"{output_prefix(args.gold)}{'pilot_' if args.sample else ''}answers_{model}"
+    write_csv(RESULTS_DIR / f"{name}_by_question.csv", rows, COLUMNS)
     if rows:
         lines = summarize(rows, len(gold))
         table = markdown_table(["Metric", "Result"], lines)
-        note = f"\nAnswer model: `{s.gen_model}`. Judge model: `{s.judge_model}`.\n"
+        note = f"\nAnswer model: `{model}`. Judge model: `{s.judge_model}`.\n"
         if stopped:
             note += "\nPartial run: more questions are still to be graded.\n"
-        write_csv(RESULTS_DIR / f"{prefix}answers_summary.csv", [{"metric": a, "result": b} for a, b in lines], ["metric", "result"])
-        (RESULTS_DIR / f"{prefix}answers.md").write_text(table + note, encoding="utf-8")
+        write_csv(RESULTS_DIR / f"{name}_summary.csv", [{"metric": a, "result": b} for a, b in lines], ["metric", "result"])
+        (RESULTS_DIR / f"{name}.md").write_text(table + note, encoding="utf-8")
         print("\n" + table + note)
 
     if stopped:
