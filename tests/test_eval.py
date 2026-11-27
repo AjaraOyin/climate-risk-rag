@@ -107,11 +107,35 @@ def test_review_flags():
 # --- answer judging -----------------------------------------------------------
 
 
-def test_parse_verdict_accepts_only_known_labels():
-    good = json.dumps({"relevance": "relevant", "faithful": "partly", "reason": "One claim is unsupported."})
-    assert eval_answers.parse_verdict(good)["faithful"] == "partly"
-    assert eval_answers.parse_verdict('{"relevance": "great", "faithful": "yes"}') is None
-    assert eval_answers.parse_verdict("oops") is None
+def test_parse_verdicts_matches_items_by_number():
+    reply = json.dumps({"verdicts": [
+        {"item": 2, "relevance": "relevant", "faithful": "partly", "reason": "One claim is unsupported."},
+        {"item": 1, "relevance": "relevant", "faithful": "yes", "reason": "ok"},
+    ]})
+    verdicts = eval_answers.parse_verdicts(reply, 2)
+    assert [v["faithful"] for v in verdicts] == ["yes", "partly"]
+
+
+def test_one_bad_verdict_does_not_spoil_the_batch():
+    reply = json.dumps({"verdicts": [
+        {"item": 1, "relevance": "great", "faithful": "yes"},  # unknown label
+        {"item": 2, "relevance": "relevant", "faithful": "no", "reason": "x"},
+        {"item": 9, "relevance": "relevant", "faithful": "yes"},  # no such item
+    ]})
+    verdicts = eval_answers.parse_verdicts(reply, 3)
+    assert verdicts[0] is None and verdicts[1]["faithful"] == "no" and verdicts[2] is None
+
+
+def test_unreadable_judge_reply():
+    assert eval_answers.parse_verdicts("oops", 2) == [None, None]
+
+
+def test_judge_prompt_numbers_items():
+    items = [{"question": f"Q{i}?", "answer": "A [1].", "context": [{"number": 1, "text": "T"}]} for i in (1, 2)]
+    prompt = eval_answers.judge_prompt(items)
+    lines = prompt.splitlines()
+    assert lines[:3] == ["=== Item 1 ===", "Question:", "Q1?"]
+    assert "=== Item 2 ===" in lines and "=== Item 3 ===" not in lines
 
 
 def test_page_match_does_not_confuse_page_1_with_page_19():
@@ -130,21 +154,20 @@ def fake_answer(citations=True, grounded=True):
     }
 
 
-def test_refusals_do_not_use_judge_quota(monkeypatch):
+def test_refusals_need_no_judge(monkeypatch):
     monkeypatch.setattr(eval_answers.rag, "answer", lambda *a, **k: fake_answer(citations=False))
-    monkeypatch.setattr(eval_answers.gemini, "generate", lambda *a, **k: pytest.fail("judge was called"))
-    row = eval_answers.grade(gold_row("Q?", "d", "4"))
-    assert row["outcome"] == "refused"
+    row, judge_input = eval_answers.answer_row(gold_row("Q?", "d", "4"))
+    assert row["outcome"] == "refused" and judge_input is None
     assert row["expected_page_retrieved"] == "yes"
 
 
-def test_answer_is_judged(monkeypatch):
+def test_cited_answer_goes_to_the_judge(monkeypatch):
     monkeypatch.setattr(eval_answers.rag, "answer", lambda *a, **k: fake_answer())
-    monkeypatch.setattr(eval_answers.gemini, "generate",
-                        lambda *a, **k: '{"relevance": "relevant", "faithful": "yes", "reason": "ok"}')
-    row = eval_answers.grade(gold_row("Q?", "d", "9"))
-    assert (row["outcome"], row["relevance"], row["faithful"]) == ("answered", "relevant", "yes")
+    row, judge_input = eval_answers.answer_row(gold_row("Q?", "d", "9"))
+    assert row["outcome"] == "pending"
+    assert judge_input["context"][0]["text"] == "Floods rose."
     assert row["expected_page_retrieved"] == "no"
+
 
 
 def test_summary_percentages_use_judged_answers():
