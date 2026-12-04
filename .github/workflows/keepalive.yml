@@ -1,0 +1,28 @@
+# Free Qdrant Cloud clusters are suspended after a week without requests.
+# Once a week this sends one cheap count query so mine stays awake.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   QDRANT_URL      e.g. https://xxxx.us-east-1-1.aws.cloud.qdrant.io
+#   QDRANT_API_KEY
+name: Keep Qdrant awake
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC (an odd minute avoids the busy top of the hour)
+  workflow_dispatch:        # lets me run it by hand from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Count points in the collection
+        env:
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+        run: |
+          curl --fail --silent --show-error --max-time 60 \
+            -X POST "$QDRANT_URL/collections/climate_risk/points/count" \
+            -H "api-key: $QDRANT_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"exact": false}'

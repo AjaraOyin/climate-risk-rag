@@ -1,0 +1,43 @@
+# Render Blueprint: the backup host. Free web services sleep after ~15 minutes
+# without traffic and take ~30-60 s to wake up on the next request.
+services:
+  - type: web
+    name: climate-risk-rag
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+      # Secrets: "sync: false" means Render asks for the value in the dashboard
+      # instead of reading it from this file. Never put real values here.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: IP_HASH_SALT
+        generateValue: true
+      # Plain settings
+      - key: GEN_MODEL
+        value: gemini-3.1-flash-lite
+      - key: EMBED_MODEL
+        value: gemini-embedding-001
+      - key: EMBED_DIM
+        value: "768"
+      - key: QDRANT_COLLECTION
+        value: climate_risk
+      - key: RPM_LIMIT
+        value: "14"
+      - key: ASKS_PER_IP_PER_HOUR
+        value: "10"
+      - key: ASKS_PER_DAY
+        value: "300"
+      # Empty on purpose: no on-disk cache on the server, its disk is wiped.
+      - key: CACHE_DIR
+        value: ""
