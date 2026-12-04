@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Climate Risk RAG</title>
+<meta name="description" content="Ask questions about flood and drought risk. Every answer cites the public report and page it came from.">
+<style>
+  :root {
+    --bg: #f6f7f4; --fg: #1c2320; --muted: #5d6a64; --card: #ffffff; --line: #dde2dd;
+    --accent: #1f6f5c; --accent-fg: #ffffff; --warn-bg: #fff4e5; --warn-fg: #7a4a00; --chip: #eaf1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121614; --fg: #e6ebe8; --muted: #98a59f; --card: #1b211e; --line: #2c3430;
+      --accent: #4fb39a; --accent-fg: #0d1512; --warn-bg: #3a2a10; --warn-fg: #f4c98a; --chip: #223029;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  form { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  textarea { width: 100%; min-height: 84px; resize: vertical; font: inherit; color: inherit; background: transparent;
+             border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  textarea:focus, select:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  .filters label { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: 4px; }
+  select, input[type=number] { font: inherit; color: var(--fg); background: var(--card); border: 1px solid var(--line);
+                               border-radius: 8px; padding: 6px 8px; min-width: 120px; }
+  input[type=number] { width: 100px; min-width: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 8px; padding: 10px 18px;
+                   font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:disabled { opacity: .6; cursor: wait; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+  .examples button { background: var(--chip); color: var(--fg); border: 0; border-radius: 999px; padding: 6px 12px;
+                     font: inherit; font-size: .85rem; cursor: pointer; text-align: left; }
+  .notice { font-size: .8rem; color: var(--muted); }
+  #result { margin-top: 24px; }
+  .answer { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; white-space: pre-wrap; }
+  .answer sup a { text-decoration: none; color: var(--accent); font-weight: 600; padding: 0 1px; }
+  .meta { font-size: .8rem; color: var(--muted); margin-top: 8px; }
+  .error { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 12px 14px; }
+  h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+  ol.citations { padding-left: 22px; margin: 0; }
+  ol.citations li { margin-bottom: 12px; }
+  ol.citations li:target { background: var(--chip); border-radius: 6px; }
+  .cite-title a { color: var(--fg); font-weight: 600; }
+  .snippet { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .feedback { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: .9rem; color: var(--muted); }
+  .feedback button { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px;
+                     font: inherit; cursor: pointer; color: var(--fg); }
+  .feedback button:disabled { cursor: default; opacity: .6; }
+  footer { margin-top: 40px; font-size: .85rem; color: var(--muted); }
+  footer a { color: inherit; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Climate Risk RAG</h1>
+  <p class="lead">Ask about flood and drought risk. Answers come only from public reports (IPCC, UNDRR, WMO, UNCCD, FEWS NET, OCHA and others), and every claim links to the page it came from.</p>
+
+  <form id="ask-form">
+    <label for="question" class="notice">Your question</label>
+    <textarea id="question" maxlength="500" required placeholder="e.g. How is the Standardized Precipitation Index calculated?"></textarea>
+
+    <div class="filters">
+      <label>Hazard
+        <select id="hazard"><option value="">Any</option><option value="flood">Flood</option><option value="drought">Drought</option></select>
+      </label>
+      <label>Region
+        <select id="region">
+          <option value="">Any</option><option value="global">Global</option><option value="asia">Asia</option>
+          <option value="south-asia">South Asia</option><option value="east-africa">East Africa</option>
+          <option value="north-africa">North Africa</option><option value="europe">Europe</option>
+        </select>
+      </label>
+      <label>Published from <input id="year_from" type="number" min="1990" max="2100" placeholder="2012"></label>
+      <label>to <input id="year_to" type="number" min="1990" max="2100" placeholder="2025"></label>
+    </div>
+
+    <div class="row">
+      <span class="notice">Questions are logged and may appear on the public <a href="/stats">stats page</a>. Please don't include personal details.</span>
+      <button class="primary" id="ask-button" type="submit">Ask</button>
+    </div>
+
+    <div class="examples" aria-label="Example questions">
+      <button type="button">How is the Standardized Precipitation Index calculated?</button>
+      <button type="button">How much does extreme daily rainfall intensify per degree of warming?</button>
+      <button type="button">How many public health facilities were damaged by the 2022 floods in Pakistan?</button>
+    </div>
+  </form>
+
+  <section id="result" aria-live="polite"></section>
+
+  <footer>
+    Built as a portfolio project: hybrid search (dense + BM25) over 19 public reports, answers by Google Gemini, citations checked against the retrieved pages.
+    Answers can still be wrong: always check the cited page. <a href="/stats">Usage stats</a>.
+  </footer>
+</main>
+
+<script>
+  const form = document.getElementById("ask-form");
+  const button = document.getElementById("ask-button");
+  const result = document.getElementById("result");
+  const field = (id) => document.getElementById(id);
+
+  // Example chips fill the box and ask straight away.
+  document.querySelectorAll(".examples button").forEach((chip) => {
+    chip.addEventListener("click", () => { field("question").value = chip.textContent; form.requestSubmit(); });
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const question = field("question").value.trim();
+    if (question.length < 3) return;
+
+    const body = { question };
+    for (const id of ["hazard", "region"]) if (field(id).value) body[id] = field(id).value;
+    for (const id of ["year_from", "year_to"]) if (field(id).value) body[id] = Number(field(id).value);
+
+    button.disabled = true;
+    result.replaceChildren(make("p", { className: "meta" }, [make("span", { className: "spinner" }), "Searching the reports and writing an answer..."]));
+    try {
+      const response = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await response.json().catch(() => ({ error: "The server sent an unexpected reply. Please try again." }));
+      if (!response.ok || data.error) showError(data.error || "Something went wrong. Please try again.");
+      else showAnswer(data);
+    } catch {
+      showError("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // Build elements with text nodes only. Answers come from a model and must
+  // never be inserted as HTML.
+  function make(tag, props = {}, children = []) {
+    const el = Object.assign(document.createElement(tag), props);
+    for (const child of children) el.append(child);
+    return el;
+  }
+
+  function showError(message) {
+    result.replaceChildren(make("p", { className: "error", role: "alert", textContent: message }));
+  }
+
+  // Turn "... was 7% [1, 3]." into text with linked superscripts.
+  function answerWithLinks(text, known) {
+    const box = make("div", { className: "answer" });
+    const pattern = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+    let last = 0;
+    for (const match of text.matchAll(pattern)) {
+      box.append(text.slice(last, match.index));
+      const numbers = match[1].split(",").map((n) => n.trim());
+      const sup = make("sup");
+      numbers.forEach((n, i) => {
+        if (i > 0) sup.append(",");
+        sup.append(known.has(n) ? make("a", { href: `#cite-${n}`, textContent: n, title: `Source ${n}` }) : n);
+      });
+      box.append(sup);
+      last = match.index + match[0].length;
+    }
+    box.append(text.slice(last));
+    return box;
+  }
+
+  function showAnswer(data) {
+    const known = new Set(data.citations.map((c) => String(c.number)));
+    const parts = [answerWithLinks(data.answer, known)];
+
+    const seconds = (data.latency_ms / 1000).toFixed(1);
+    parts.push(make("p", { className: "meta", textContent: data.cached ? `Answered from cache (${data.model})` : `Answered in ${seconds} s by ${data.model}` }));
+
+    if (data.citations.length) {
+      parts.push(make("h2", { textContent: "Sources" }));
+      const list = make("ol", { className: "citations" });
+      for (const c of data.citations) {
+        const link = make("a", { href: c.url, target: "_blank", rel: "noopener", textContent: c.title });
+        list.append(make("li", { id: `cite-${c.number}`, value: c.number }, [
+          make("div", { className: "cite-title" }, [link, ` (${c.publisher}, ${c.year}), page ${c.page}`]),
+          make("div", { className: "snippet", textContent: c.snippet }),
+        ]));
+      }
+      parts.push(list);
+    }
+
+    if (data.question_id) parts.push(feedbackBox(data.question_id));
+    result.replaceChildren(...parts);
+  }
+
+  function feedbackBox(questionId) {
+    const label = make("span", { textContent: "Was this helpful?" });
+    const up = make("button", { type: "button", textContent: "\u{1F44D}", title: "Helpful", ariaLabel: "Helpful" });
+    const down = make("button", { type: "button", textContent: "\u{1F44E}", title: "Not helpful", ariaLabel: "Not helpful" });
+    const send = async (rating) => {
+      up.disabled = down.disabled = true;
+      try {
+        const r = await fetch("/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question_id: questionId, rating }) });
+        label.textContent = r.ok ? "Thanks for the feedback." : "Couldn't save that, sorry.";
+      } catch { label.textContent = "Couldn't save that, sorry."; }
+    };
+    up.addEventListener("click", () => send("up"));
+    down.addEventListener("click", () => send("down"));
+    return make("div", { className: "feedback" }, [label, up, down]);
+  }
+</script>
+</body>
+</html>

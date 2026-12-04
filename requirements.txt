@@ -5,4 +5,5 @@ uvicorn
 qdrant-client
 google-genai
 pydantic
-# The Postgres driver gets added in Phase 7 (SQLite needs nothing extra).
+# Postgres driver for production logging (~12 MB). Waiting for approval before adding:
+# psycopg[binary]

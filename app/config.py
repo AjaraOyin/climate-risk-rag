@@ -57,6 +57,11 @@ class Settings:
 
     database_url: str
 
+    # Protecting my free quota from strangers on the public demo.
+    asks_per_ip_per_hour: int
+    asks_per_day: int  # across all visitors; my generation quota is ~500 a day
+    ip_hash_salt: str  # makes the stored IP hashes useless outside this app
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -77,4 +82,7 @@ def get_settings() -> Settings:
         qdrant_api_key=os.getenv("QDRANT_API_KEY", ""),
         qdrant_collection=os.getenv("QDRANT_COLLECTION", "climate_risk"),
         database_url=os.getenv("DATABASE_URL", "sqlite:///app.db"),
+        asks_per_ip_per_hour=_int("ASKS_PER_IP_PER_HOUR", 10),
+        asks_per_day=_int("ASKS_PER_DAY", 300),
+        ip_hash_salt=os.getenv("IP_HASH_SALT", "climate-risk-rag"),
     )
