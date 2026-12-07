@@ -5,5 +5,5 @@ uvicorn
 qdrant-client
 google-genai
 pydantic
-# Postgres driver for production logging (~12 MB). Waiting for approval before adding:
-# psycopg[binary]
+# Postgres driver for production logging and the shared rate limit (~12 MB).
+psycopg[binary]
