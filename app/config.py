@@ -44,6 +44,9 @@ class Settings:
     embed_model: str
     embed_dim: int  # 0 means "use the model's default size"
     judge_model: str  # model that grades answers in the eval (defaults to gen_model)
+    # Used by the web app only when gen_model is overloaded or out of quota.
+    # Empty means no fallback.
+    fallback_model: str
 
     rpm_limit: int  # generation requests per minute
     judge_rpm_limit: int  # requests per minute for the judge model
@@ -72,6 +75,7 @@ def get_settings() -> Settings:
         embed_model=os.getenv("EMBED_MODEL", ""),
         embed_dim=_int("EMBED_DIM", 0),
         judge_model=os.getenv("JUDGE_MODEL", "").strip() or os.getenv("GEN_MODEL", ""),
+        fallback_model=os.getenv("FALLBACK_MODEL", "").strip(),
         # Conservative defaults so a missing value can't blow through my quota.
         rpm_limit=_int("RPM_LIMIT", 5),
         judge_rpm_limit=_int("JUDGE_RPM_LIMIT", 4),

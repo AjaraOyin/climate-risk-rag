@@ -159,3 +159,55 @@ def test_no_hits_skips_the_model(monkeypatch):
     result = rag.answer("Floods in Antarctica?", region="antarctica")
     assert result["answer"] == rag.NO_ANSWER
     assert calls == []  # no quota spent
+
+
+# --- fallback model ----------------------------------------------------------
+
+
+def busy_model(down: set[str], models_called: list[str]):
+    """A fake generate() where the models in `down` are overloaded."""
+
+    def fake_generate(prompt, model=None, **kwargs):
+        models_called.append(model)
+        if model in down:
+            raise rag.gemini.GeminiUnavailableError("Gemini is unavailable right now (HTTP 503).")
+        return "33 million people were affected [1]."
+
+    return fake_generate
+
+
+def test_fallback_used_when_main_model_is_down(monkeypatch):
+    called = []
+    monkeypatch.setattr(rag, "search", lambda question, **kw: [make_hit(5, "33 million affected.")])
+    monkeypatch.setattr(rag.gemini, "generate", busy_model({"main"}, called))
+    result = rag.answer("How bad were the floods?", model="main", fallback="spare")
+    assert called == ["main", "spare"]
+    assert result["model"] == "spare"  # the logs show which model really answered
+    assert result["grounded"] is True
+
+
+def test_fallback_not_tried_when_main_model_works(monkeypatch):
+    called = []
+    monkeypatch.setattr(rag, "search", lambda question, **kw: [make_hit(5, "33 million affected.")])
+    monkeypatch.setattr(rag.gemini, "generate", busy_model(set(), called))
+    result = rag.answer("How bad were the floods?", model="main", fallback="spare")
+    assert called == ["main"]
+    assert result["model"] == "main"
+
+
+def test_no_fallback_means_the_error_is_raised(monkeypatch):
+    called = []
+    monkeypatch.setattr(rag, "search", lambda question, **kw: [make_hit(5, "33 million affected.")])
+    monkeypatch.setattr(rag.gemini, "generate", busy_model({"main"}, called))
+    with pytest.raises(rag.gemini.GeminiUnavailableError):
+        rag.answer("How bad were the floods?", model="main")
+    assert called == ["main"]
+
+
+def test_both_models_down_raises(monkeypatch):
+    called = []
+    monkeypatch.setattr(rag, "search", lambda question, **kw: [make_hit(5, "33 million affected.")])
+    monkeypatch.setattr(rag.gemini, "generate", busy_model({"main", "spare"}, called))
+    with pytest.raises(rag.gemini.GeminiUnavailableError):
+        rag.answer("How bad were the floods?", model="main", fallback="spare")
+    assert called == ["main", "spare"]

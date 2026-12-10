@@ -184,7 +184,7 @@ def ask(body: AskRequest, request: Request) -> JSONResponse:
 
     # 3. Answer. Few retries: a visitor shouldn't wait through a minute of backoff.
     try:
-        result = rag.answer(question, max_tries=2, **filters)
+        result = rag.answer(question, max_tries=2, fallback=get_settings().fallback_model, **filters)
     except gemini.GeminiQuotaError as err:
         safely(lambda: db.log_question(ip_hash, question, filters, None, None, model, False, error=str(err)[:300]))
         status_text = QUOTA_GONE if "PerDay" in str(err) else BUSY
@@ -207,7 +207,7 @@ def ask(body: AskRequest, request: Request) -> JSONResponse:
     safely(lambda: db.cache_put(key, response))
     qid = safely(
         lambda: db.log_question(
-            ip_hash, question, filters, result["latency_ms"], len(result["retrieved"]), model, cached=False
+            ip_hash, question, filters, result["latency_ms"], len(result["retrieved"]), result["model"], cached=False
         )
     )
     return JSONResponse({**response, "question_id": qid, "cached": False})

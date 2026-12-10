@@ -12,6 +12,7 @@ CLI:
 
 import argparse
 import json
+import logging
 import re
 import time
 from dataclasses import asdict, dataclass
@@ -19,6 +20,8 @@ from dataclasses import asdict, dataclass
 from app import gemini
 from app.config import get_settings, utf8_console
 from app.search import Hit, search
+
+log = logging.getLogger(__name__)
 
 NO_ANSWER = "I don't have enough information in these reports to answer that."
 SNIPPET_CHARS = 280
@@ -170,6 +173,7 @@ def answer(
     max_tries: int = 6,
     include_context: bool = False,
     model: str | None = None,
+    fallback: str | None = None,
 ) -> dict:
     """Answer a question with checked citations. Returns a JSON-ready dict.
 
@@ -180,6 +184,10 @@ def answer(
     judge needs it; the web app doesn't, because snippets are enough there.
 
     model overrides GEN_MODEL, so the eval can compare two models side by side.
+
+    fallback is a second model to try when the first one is overloaded or out
+    of quota. Free models go down for hours at a time, and each has its own
+    daily quota. The eval never passes it, so its numbers stay one model's.
     """
     start = time.perf_counter()
     model = model or get_settings().gen_model
@@ -190,9 +198,15 @@ def answer(
         # Nothing retrieved (e.g. filters too narrow): don't spend a Gemini call.
         return _result(NO_ANSWER, [], found, start, model, grounded=False, dropped=[])
 
-    raw = gemini.generate(
-        build_prompt(question, hits), system=SYSTEM, temperature=0.1, model=model, max_tries=max_tries
-    )
+    prompt = build_prompt(question, hits)
+    try:
+        raw = gemini.generate(prompt, system=SYSTEM, temperature=0.1, model=model, max_tries=max_tries)
+    except gemini.GeminiUnavailableError:
+        if not fallback or fallback == model:
+            raise
+        log.warning("%s unavailable, falling back to %s", model, fallback)
+        model = fallback
+        raw = gemini.generate(prompt, system=SYSTEM, temperature=0.1, model=model, max_tries=max_tries)
     text, used, dropped = check_citations(raw, k=len(hits))
 
     if is_refusal(text) and not used:

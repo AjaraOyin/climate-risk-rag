@@ -4,7 +4,7 @@ I built a question-answering assistant for flood and drought risk. It answers on
 
 This is my extension project for the DataTalks.Club LLM Zoomcamp. The whole thing runs at $0: Google Gemini's free tier for embeddings and generation, a free Qdrant Cloud cluster for search, a free Postgres database for logs, and free hosting on Vercel or Render.
 
-**Live demo:** _link goes here after deployment_
+**Live demo:** [climate-risk-rag.vercel.app](https://climate-risk-rag.vercel.app)
 
 ## How it works
 
@@ -121,7 +121,7 @@ pytest
 
 The same FastAPI app deploys unchanged to Vercel (`vercel.json`) or Render (`render.yaml`). Nothing is written to the server's disk: logs, feedback, the answer cache and rate-limit counts all live in Postgres, because both hosts wipe their disks. For the database I use a free [Neon](https://neon.tech) project (no card needed). Run `DATABASE_URL=postgresql://... python -m scripts.check_db` once to confirm it works before deploying.
 
-On **Vercel**, I import the GitHub repo as a new project, keep the detected FastAPI preset, and add these environment variables before the first deploy: `GEMINI_API_KEY`, `GEN_MODEL=gemini-3.1-flash-lite`, `EMBED_MODEL=gemini-embedding-001`, `EMBED_DIM=768`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION=climate_risk`, `DATABASE_URL` and a random `IP_HASH_SALT`. `CACHE_DIR` stays unset so nothing touches the read-only disk.
+On **Vercel**, I import the GitHub repo as a new project, keep the detected FastAPI preset, and add these environment variables before the first deploy: `GEMINI_API_KEY`, `GEN_MODEL=gemini-3.1-flash-lite`, `FALLBACK_MODEL=gemini-3.5-flash-lite`, `EMBED_MODEL=gemini-embedding-001`, `EMBED_DIM=768`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION=climate_risk`, `DATABASE_URL` and a random `IP_HASH_SALT`. `CACHE_DIR` stays unset so nothing touches the read-only disk.
 
 On **Render**, I create a new Blueprint from the repo. It reads `render.yaml`, sets the plain values itself, generates the salt, and asks for the four secrets.
 
@@ -139,7 +139,7 @@ With a small budget I would use a paid Gemini tier or a larger embedding model, 
 
 ## Known limitations
 
-The free tiers shape everything. Generation allows about 500 requests a day and embeddings 1,000, shared between the live demo and my own testing, and the "high demand" errors on free models are frequent. An answer took about 4 seconds in my end-to-end test, but free-tier latency varies a lot, and I have seen 10 to 20 seconds when the model is busy. On Render the free service sleeps after about 15 minutes idle and takes up to a minute to wake. Vercel cold starts are shorter but still noticeable.
+The free tiers shape everything. Generation allows about 500 requests a day and embeddings 1,000, shared between the live demo and my own testing, and the "high demand" errors on free models are frequent. On the day I deployed, `gemini-3.1-flash-lite` returned 503 on every call for hours, so the web app now falls back to `FALLBACK_MODEL` when the main model is overloaded or out of quota. The fallback is the model that made the SPI mistake in my eval, so answers from it are a little less trustworthy; each logged question records which model answered. An answer took about 4 seconds in my end-to-end test, but free-tier latency varies a lot, and I have seen 10 to 20 seconds when the model is busy. On Render the free service sleeps after about 15 minutes idle and takes up to a minute to wake. Vercel cold starts are shorter but still noticeable.
 
 Google may use prompts sent to the free Gemini tier to improve its products. That is why only public documents go into this system, and why the page tells visitors not to type personal details. The questions people ask are also shown on the public stats page.
 
