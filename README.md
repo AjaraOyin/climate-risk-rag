@@ -85,14 +85,14 @@ Every gold question is answerable, so the set above never tests the other half o
 
 No judge is needed, because a refusal is an exact string. The script also tells apart a refusal the model chose from one forced by the citation check, which replaces any answer without a valid citation.
 
-| Metric | Result |
-|---|---|
-| Correctly declined | 10/10 |
-| Model refused by itself | 10/10 |
-| Blocked by the citation check | 0/10 |
-| Answered anyway | 0/10 |
+| Metric | `gemini-3.1-flash-lite` (main) | `gemini-3.5-flash-lite` (fallback) |
+|---|---|---|
+| Correctly declined | 10/10 | 10/10 |
+| Model refused by itself | 10/10 | 10/10 |
+| Blocked by the citation check | 0/10 | 0/10 |
+| Answered anyway | 0/10 | 0/10 |
 
-These numbers come from `gemini-3.5-flash-lite`, the fallback model, because `gemini-3.1-flash-lite` returned 503 on every try for the hour I spent on this. I will add its run when it is back. The fallback is the model that serves the live site during those outages, so it is the one I most wanted to see refuse. Ten questions is a small set, so this shows the refusal path works rather than measuring a rate.
+I ran it on both models because the fallback serves the live site whenever the main model is down, so it has to refuse just as reliably. Both refused every question on their own, so the citation check never had to step in. Ten questions is a small set, so this shows the refusal path works rather than measuring a rate.
 
 Full per-question results are in `eval/results/`.
 
