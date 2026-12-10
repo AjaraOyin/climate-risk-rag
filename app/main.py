@@ -95,10 +95,15 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+# Bump this when the shape or content of a response changes, so cached
+# answers made by older code stop being served. 2: snippets match the claim.
+CACHE_VERSION = 2
+
+
 def cache_key(question: str, filters: dict, model: str) -> str:
     """Same question (ignoring case and spacing) + same filters + same model."""
     normalised = " ".join(question.lower().split())
-    raw = json.dumps({"q": normalised, "f": filters, "m": model}, sort_keys=True)
+    raw = json.dumps({"q": normalised, "f": filters, "m": model, "v": CACHE_VERSION}, sort_keys=True)
     return hashlib.sha256(raw.encode()).hexdigest()
 
 

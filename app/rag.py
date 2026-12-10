@@ -17,7 +17,7 @@ import re
 import time
 from dataclasses import asdict, dataclass
 
-from app import gemini
+from app import gemini, sparse
 from app.config import get_settings, utf8_console
 from app.search import Hit, search
 
@@ -151,11 +151,58 @@ def is_refusal(answer: str) -> bool:
     return "don't have enough information" in answer.lower() or "do not have enough information" in answer.lower()
 
 
-def make_snippet(text: str) -> str:
-    """First ~280 characters, cut at a word boundary."""
+def claims_citing(answer_text: str, number: int) -> str:
+    """The sentences of the answer that cite excerpt `number`."""
+    sentences = re.split(r"(?<=[.!?])\s+", answer_text)
+    return " ".join(
+        s for s in sentences if any(number in _numbers_in(m.group(1)) for m in CITATION.finditer(s))
+    )
+
+
+def _first_chars(text: str) -> str:
     if len(text) <= SNIPPET_CHARS:
         return text
     return text[:SNIPPET_CHARS].rsplit(" ", 1)[0] + "..."
+
+
+def make_snippet(text: str, claim: str = "") -> str:
+    """The ~280 characters of an excerpt that best back up `claim`.
+
+    Showing the start of the excerpt was misleading: a chunk often begins
+    with a section heading or footnotes ("21 Eckstein, David... 2021"), so
+    the preview had nothing to do with the claim. Instead I slide a window
+    over the words and keep the one that shares the most words with the
+    answer sentences citing this excerpt. Windows that start a sentence get
+    a small bonus so the preview reads naturally, and windows with web
+    addresses (typical of footnotes) lose two points each.
+    """
+    wanted = set(sparse.tokenize(claim))
+    words = list(re.finditer(r"\S+", text))
+    if not wanted or len(text) <= SNIPPET_CHARS or not words:
+        return _first_chars(text)
+
+    best_score, best_start, best_end = 0.0, 0, 0
+    for i, first in enumerate(words):
+        # Grow the window word by word until it would pass the limit.
+        end = i
+        while end + 1 < len(words) and words[end + 1].end() - first.start() <= SNIPPET_CHARS:
+            end += 1
+        window = text[first.start() : words[end].end()]
+        score = float(len(wanted & set(sparse.tokenize(window))))
+        if i == 0 or (words[i - 1].group().endswith((".", "!", "?")) and first.group()[0].isupper()):
+            score += 0.5  # starts a sentence
+        score -= 2 * (window.count("http") + window.count("www."))
+        if score > best_score:
+            best_score, best_start, best_end = score, i, end
+
+    if best_score < 1:
+        return _first_chars(text)  # nothing in common: fall back to the start
+    snippet = text[words[best_start].start() : words[best_end].end()]
+    prefix = "..." if best_start > 0 else ""
+    # No trailing "..." when the window already ends a sentence ("areas....").
+    ends_sentence = snippet.endswith((".", "!", "?"))
+    suffix = "..." if best_end < len(words) - 1 and not ends_sentence else ""
+    return prefix + snippet + suffix
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +271,7 @@ def answer(
             year=hits[n - 1].year,
             page=hits[n - 1].page,
             url=hits[n - 1].link,
-            snippet=make_snippet(hits[n - 1].text),
+            snippet=make_snippet(hits[n - 1].text, claim=claims_citing(text, n)),
         )
         for n in sorted(used)
     ]

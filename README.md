@@ -6,6 +6,13 @@ This is my extension project for the DataTalks.Club LLM Zoomcamp. The whole thin
 
 **Live demo:** [climate-risk-rag.vercel.app](https://climate-risk-rag.vercel.app)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img alt="The assistant answering 'What were the main impacts of the 2022 floods in Pakistan?' with numbered citations linking to pages of the Post-Disaster Needs Assessment" src="docs/screenshot-light.png" width="720">
+</picture>
+
+A real answer from the live site. Each superscript number jumps to its source below the answer, and each source title opens the PDF at the cited page. The preview under each source is the passage that shares the most words with the claims citing it; at first it was just the start of the chunk, which was often footnotes. The page has a System / Light / Dark switch in the corner; the browser remembers the choice, and the stats page follows it. GitHub shows the screenshot that matches your own theme.
+
 ## How it works
 
 ```mermaid
@@ -143,7 +150,7 @@ The free tiers shape everything. Generation allows about 500 requests a day and 
 
 Google may use prompts sent to the free Gemini tier to improve its products. That is why only public documents go into this system, and why the page tells visitors not to type personal details. The questions people ask are also shown on the public stats page.
 
-Page numbers in citations are the PDF's own page index (so links can jump to `#page=N`), which can differ from the number printed in the report's footer. Text extraction is plain pypdf, so tables and multi-column layouts sometimes come out in an odd order, and a page that starts mid-section can mislead the model about which item a sentence belongs to (the SPI case above). The corpus is 19 reports from 2012 to 2025; it has no country-level World Bank profiles, because their site refuses scripted downloads, and nothing on Latin America. The GitHub keep-alive also stops if the repository has no activity for 60 days, because GitHub disables scheduled workflows on inactive repos.
+Page numbers in citations are the PDF's own page index (so links can jump to `#page=N`), which can differ from the number printed in the report's footer. Text extraction is plain pypdf, so tables and multi-column layouts sometimes come out in an odd order, and a page that starts mid-section can mislead the model about which item a sentence belongs to (the SPI case above). The corpus is 19 reports from 2012 to 2025; it has no country-level World Bank profiles, because their site refuses scripted downloads, and no report focused on Latin America or West Africa (the IPCC chapters mention both, but only in passing). The GitHub keep-alive also stops if the repository has no activity for 60 days, because GitHub disables scheduled workflows on inactive repos.
 
 ## Project layout
 
@@ -152,5 +159,6 @@ app/        deployed code: main.py (routes), rag.py, search.py, sparse.py, gemin
 ingest/     laptop-only pipeline: sources.yaml, download.py, parse.py, chunk.py, index.py
 eval/       make_questions.py, gold.csv, eval_retrieval.py, eval_answers.py, results/
 scripts/    check_gemini.py, check_db.py
-tests/      100 offline tests (no API calls)
+docs/       README screenshots
+tests/      111 offline tests (no API calls)
 ```

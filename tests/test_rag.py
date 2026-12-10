@@ -211,3 +211,41 @@ def test_both_models_down_raises(monkeypatch):
     with pytest.raises(rag.gemini.GeminiUnavailableError):
         rag.answer("How bad were the floods?", model="main", fallback="spare")
     assert called == ["main", "spare"]
+
+
+# --- snippets that match the claim ---------------------------------------------
+
+FOOTNOTE_PAGE = (
+    "Introduction 21 Eckstein, David, Vera Kunzel, and Laura Schafer. 2021. Global Climate Risk Index 2021. "
+    "Germanwatch Briefing Paper. https://www.germanwatch.org/en/19777. 22 ND-GAIN Index (dataset). "
+    "23 Government of Pakistan. 2022. Revised Floods Response Plan. https://example.org/plan.pdf. "
+    "The disaster was triggered by the heaviest monsoon rains ever recorded in the country. "
+    "Around 33 million people, one in seven, have been affected, including nearly 8 million displaced. "
+    "Schools and clinics in Sindh were closed for months while the water receded slowly."
+)
+
+
+def test_claims_citing_picks_the_right_sentences():
+    text = "33 million were affected [1, 2]. Damage reached $14.9 billion [2]. Schools closed [3]."
+    assert rag.claims_citing(text, 1) == "33 million were affected [1, 2]."
+    assert rag.claims_citing(text, 2) == "33 million were affected [1, 2]. Damage reached $14.9 billion [2]."
+    assert rag.claims_citing(text, 4) == ""
+
+
+def test_snippet_skips_footnotes_and_shows_the_supporting_text():
+    snippet = rag.make_snippet(FOOTNOTE_PAGE, claim="The floods affected 33 million people and displaced 8 million [1].")
+    assert "33 million people" in snippet
+    assert "Eckstein" not in snippet and "http" not in snippet
+    assert len(snippet) <= rag.SNIPPET_CHARS + 6  # plus the "..." on each side
+
+
+def test_snippet_without_matching_words_falls_back_to_the_start():
+    snippet = rag.make_snippet(FOOTNOTE_PAGE, claim="Glaciers in Peru [1].")
+    assert snippet.startswith("Introduction 21")
+
+
+def test_answer_snippets_follow_the_claims(monkeypatch):
+    monkeypatch.setattr(rag, "search", lambda question, **kw: [make_hit(5, FOOTNOTE_PAGE)])
+    monkeypatch.setattr(rag.gemini, "generate", lambda *a, **kw: "About 33 million people were affected [1].")
+    result = rag.answer("How many people were affected?")
+    assert "33 million people" in result["citations"][0]["snippet"]
