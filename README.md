@@ -77,7 +77,22 @@ The honest result is that keyword search alone beat my hybrid. Looking question 
 
 Answers by `gemini-3.1-flash-lite`, graded by `gemini-3.6-flash` as an LLM judge. Before trusting the judge I tested it on a mistake I had found by hand. An earlier model answered "how is the SPI calculated?" with the formula of a *different* index, because the drought handbook's page 19 opens with the end of the "Percent of Normal" entry and then starts the SPI entry. The citation was valid, so my citation checker couldn't catch it. `gemini-3.6-flash` marked that answer "partly faithful" and named the exact misattribution. `gemini-3.5-flash` called it fully faithful, so I ruled it out as a judge.
 
-The judge's free tier allows 20 requests a day, and failed "high demand" attempts count too. I made it grade five answers per call, which turned 50 judge calls into 10, and checked that it still caught the SPI error when that answer sat in the middle of a batch. Two caveats: 100% relevance probably means the judge is lenient on relevance (I only validated it on faithfulness), and every gold question is answerable, so this set never tests whether the assistant correctly refuses out-of-scope questions.
+The judge's free tier allows 20 requests a day, and failed "high demand" attempts count too. I made it grade five answers per call, which turned 50 judge calls into 10, and checked that it still caught the SPI error when that answer sat in the middle of a batch. One caveat: 100% relevance probably means the judge is lenient on relevance (I only validated it on faithfulness).
+
+### Refusals
+
+Every gold question is answerable, so the set above never tests the other half of the job: saying "I don't have enough information" instead of making something up. `eval/refusals.csv` adds 10 questions with no answer in the corpus. Five are off-topic (a football result, a recipe, a coding request, financial advice, and a prompt that tells the assistant to ignore its instructions). Five are on-topic but not covered: Pakistan's 2025 floods (the reports stop at 2022, so reusing 2022 figures is the tempting mistake), Lagos, flood insurance prices in Valencia, the height of the Derna dams, and a 2027 rainfall forecast. Before adding each of those five, I searched the chunks to make sure the answer really isn't there; Valencia and Derna are mentioned, just not the detail asked for.
+
+No judge is needed, because a refusal is an exact string. The script also tells apart a refusal the model chose from one forced by the citation check, which replaces any answer without a valid citation.
+
+| Metric | Result |
+|---|---|
+| Correctly declined | 10/10 |
+| Model refused by itself | 10/10 |
+| Blocked by the citation check | 0/10 |
+| Answered anyway | 0/10 |
+
+These numbers come from `gemini-3.5-flash-lite`, the fallback model, because `gemini-3.1-flash-lite` returned 503 on every try for the hour I spent on this. I will add its run when it is back. The fallback is the model that serves the live site during those outages, so it is the one I most wanted to see refuse. Ten questions is a small set, so this shows the refusal path works rather than measuring a rate.
 
 Full per-question results are in `eval/results/`.
 
@@ -157,7 +172,7 @@ Page numbers in citations are the PDF's own page index (so links can jump to `#p
 ```
 app/        deployed code: main.py (routes), rag.py, search.py, sparse.py, gemini.py, db.py, config.py, static/
 ingest/     laptop-only pipeline: sources.yaml, download.py, parse.py, chunk.py, index.py
-eval/       make_questions.py, gold.csv, eval_retrieval.py, eval_answers.py, results/
+eval/       make_questions.py, gold.csv, refusals.csv, eval_retrieval.py, eval_answers.py, eval_refusals.py, results/
 scripts/    check_gemini.py, check_db.py
 docs/       README screenshots
 tests/      111 offline tests (no API calls)

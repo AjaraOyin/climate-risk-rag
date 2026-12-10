@@ -186,3 +186,36 @@ def test_evenly_spaced_sample_spreads_across_the_file():
     rows = list(range(50))
     assert eval_answers.evenly_spaced(rows, 10) == [0, 5, 10, 15, 20, 25, 30, 35, 40, 45]
     assert eval_answers.evenly_spaced(rows[:3], 10) == [0, 1, 2]
+
+
+# --- refusal check -------------------------------------------------------------
+
+from app import rag  # noqa: E402
+from eval import eval_refusals  # noqa: E402
+
+
+def test_classify_refusal_outcomes():
+    assert eval_refusals.classify({"answer": rag.NO_ANSWER, "grounded": True}) == "refused"
+    assert eval_refusals.classify({"answer": rag.NO_ANSWER, "grounded": False}) == "blocked"
+    assert eval_refusals.classify({"answer": "France won [1].", "grounded": True}) == "answered"
+
+
+def test_refusal_summary_counts_by_category():
+    rows = [
+        {"category": "off-topic", "outcome": "refused"},
+        {"category": "off-topic", "outcome": "blocked"},
+        {"category": "not-in-reports", "outcome": "answered"},
+        {"category": "not-in-reports", "outcome": "refused"},
+    ]
+    lines = dict(eval_refusals.summarize(rows))
+    assert lines["Correctly declined (refused + blocked)"] == "3/4"
+    assert lines["Answered anyway"] == "1/4"
+    assert lines["Declined, off-topic"] == "2/2"
+    assert lines["Declined, not-in-reports"] == "1/2"
+
+
+def test_refusal_questions_file_is_well_formed():
+    rows = eval_refusals.read_csv(eval_refusals.REFUSALS_FILE)
+    assert len(rows) == 10
+    assert {r["category"] for r in rows} == {"off-topic", "not-in-reports"}
+    assert all(r["question"].strip() and r["why_unanswerable"].strip() for r in rows)
