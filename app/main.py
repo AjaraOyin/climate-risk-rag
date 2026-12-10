@@ -279,11 +279,16 @@ def stats_page() -> HTMLResponse:
 def _page(title: str, body: str) -> str:
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{title} | Climate Risk RAG</title>
+<script>
+// Same Light/Dark choice the visitor picked on the main page.
+try {{ const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; }} catch {{}}
+</script>
 <style>
-:root {{ --bg:#f7f7f4; --fg:#1d2321; --muted:#5f6b66; --card:#fff; --line:#dfe3df; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --bg:#141816; --fg:#e8ece9; --muted:#9aa6a0; --card:#1d2321; --line:#2e3632; }} }}
+:root {{ color-scheme:light; --bg:#f6f7f4; --fg:#1c2320; --muted:#5d6a64; --card:#fff; --line:#dde2dd; --link:#1d6a57; }}
+:root[data-theme="dark"] {{ color-scheme:dark; --bg:#121614; --fg:#e3e8e5; --muted:#9eaba5; --card:#1b211e; --line:#313a35; --link:#86d3be; }}
+@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ color-scheme:dark; --bg:#121614; --fg:#e3e8e5; --muted:#9eaba5; --card:#1b211e; --line:#313a35; --link:#86d3be; }} }}
 body {{ font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); margin:0 auto; max-width:960px; padding:24px 16px; }}
-a {{ color:inherit; }} .muted {{ color:var(--muted); }}
+a {{ color:var(--link); text-underline-offset:2px; }} .muted {{ color:var(--muted); }}
 .cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:16px 0 24px; }}
 .card {{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; }}
 .card span {{ color:var(--muted); font-size:.85rem; }} .card b {{ font-size:1.2rem; }}
